@@ -65,45 +65,6 @@ const els = {
 
   chapterList: $("chapterList"),
   chapterCountBadge: $("chapterCountBadge"),
-  combineBtn: $("combineBtn"),
-  joinBtn: $("joinBtn"),
-  convertBtn: $("convertBtn"),
-
-  combinePanel: $("combinePanel"),
-  combinePageA: $("combinePageA"),
-  combinePageB: $("combinePageB"),
-  combineDirection: $("combineDirection"),
-  combineOrder: $("combineOrder"),
-  combineSpacing: $("combineSpacing"),
-  combineAlign: $("combineAlign"),
-  combineFormat: $("combineFormat"),
-  combineQualityField: $("combineQualityField"),
-  combineQuality: $("combineQuality"),
-  combineQualityValue: $("combineQualityValue"),
-  combinePreview: $("combinePreview"),
-  combineInfo: $("combineInfo"),
-  combineCancelBtn: $("combineCancelBtn"),
-  combineSaveBtn: $("combineSaveBtn"),
-
-  joinPanel: $("joinPanel"),
-  joinPageA: $("joinPageA"),
-  joinPageB: $("joinPageB"),
-  joinDirection: $("joinDirection"),
-  joinZoom: $("joinZoom"),
-  joinZoomValue: $("joinZoomValue"),
-  joinOverlap: $("joinOverlap"),
-  joinOffsetX: $("joinOffsetX"),
-  joinOffsetY: $("joinOffsetY"),
-  joinAlign: $("joinAlign"),
-  joinFormat: $("joinFormat"),
-  joinQualityField: $("joinQualityField"),
-  joinQuality: $("joinQuality"),
-  joinQualityValue: $("joinQualityValue"),
-  joinPreview: $("joinPreview"),
-  joinInfo: $("joinInfo"),
-  joinResetBtn: $("joinResetBtn"),
-  joinCancelBtn: $("joinCancelBtn"),
-  joinSaveBtn: $("joinSaveBtn"),
 
   convertModal: $("convertModal"),
   convertCloseBtn: $("convertCloseBtn"),
@@ -179,7 +140,6 @@ const formatSupport = { original: true, jpeg: true, png: true, webp: true, avif:
 let nextId = 1;
 let exporting = false;
 let directoryHandle = null;
-let activeTool = null; // "combine" or "join" while one of those panels is open
 let converting = false;
 
 function makeChapter(file, handle) {
@@ -401,7 +361,7 @@ function ensureChapterUrls(chapter) {
  * ------------------------------------------------------------------ */
 
 async function pickFile() {
-  if (crop || activeTool || exporting || converting) return;
+  if (crop || exporting || converting) return;
   if (typeof window.showOpenFilePicker === "function") {
     try {
       const handles = await window.showOpenFilePicker({
@@ -523,7 +483,6 @@ async function importArchive(file, handle = null, options = {}) {
 function activateChapter(chapter) {
   if (!chapter || chapter === state) return;
   if (crop) closeCrop();
-  if (activeTool) closeTool();
   releaseChapterUrls(state);
   ensureChapterUrls(chapter);
   state = chapter;
@@ -705,7 +664,7 @@ function renderThumbnails() {
 }
 
 function onThumbClick(event, index) {
-  if (crop || activeTool) return;
+  if (crop) return;
 
   if (event.ctrlKey || event.metaKey) {
     if (state.selected.has(index)) state.selected.delete(index);
@@ -787,15 +746,12 @@ function updatePageInfo() {
 
 function updateButtons() {
   const hasPages = state.pages.length > 0;
-  const busy = Boolean(crop) || Boolean(activeTool) || exporting || converting;
+  const busy = Boolean(crop) || exporting || converting;
 
   els.importBtn.disabled = busy;
   els.prevBtn.disabled = busy || !hasPages || state.current <= 0;
   els.nextBtn.disabled = busy || !hasPages || state.current >= state.pages.length - 1;
   els.cropBtn.disabled = busy || !hasPages;
-  els.combineBtn.disabled = busy || state.pages.length < 2;
-  els.joinBtn.disabled = busy || state.pages.length < 2;
-  els.convertBtn.disabled = busy || !hasPages;
   els.deletePageBtn.disabled = busy || !hasPages;
   els.deleteSelectedBtn.disabled = busy || state.selected.size === 0;
   els.exportBtn.disabled = busy || !hasPages;
@@ -803,7 +759,7 @@ function updateButtons() {
 }
 
 function goTo(index) {
-  if (crop || activeTool || !state.pages.length) return;
+  if (crop || !state.pages.length) return;
   state.current = clamp(index, 0, state.pages.length - 1);
   state.selected = new Set([state.current]);
   renderAll();
@@ -846,13 +802,13 @@ function removePages(indices) {
 }
 
 function deleteCurrent() {
-  if (crop || activeTool || state.current < 0) return;
+  if (crop || state.current < 0) return;
   removePages([state.current]);
   setStatus("Page deleted. The original archive is unchanged until export.");
 }
 
 function deleteSelectedPages() {
-  if (crop || activeTool) return;
+  if (crop) return;
   const indices = [...state.selected].sort((a, b) => a - b);
   if (indices.length === 0) return;
 
@@ -1478,7 +1434,7 @@ function updateExportHint() {
 }
 
 function openExportModal() {
-  if (crop || activeTool) return;
+  if (crop) return;
   if (!state.pages.length) {
     showError("Import a chapter before exporting.");
     return;
@@ -1824,22 +1780,6 @@ async function doOverwrite() {
  * Shared tool helpers
  * ------------------------------------------------------------------ */
 
-const combineState = { images: [], token: 0 };
-const joinState = { images: [], token: 0 };
-
-function fillPageSelect(select, preferredIndex, excludeIndex = -1) {
-  select.replaceChildren();
-  state.pages.forEach((page, index) => {
-    if (index === excludeIndex && state.pages.length > 2) return;
-    const option = document.createElement("option");
-    option.value = String(index);
-    option.textContent = `${index + 1}. ${page.name}`;
-    select.appendChild(option);
-  });
-  const wanted = clamp(preferredIndex, 0, select.options.length - 1);
-  select.value = String(wanted);
-}
-
 function updateQualityField(formatSelect, qualityField, valueLabel, qualityInput) {
   const format = formatFromValue(formatSelect.value);
   const show = isLossyMime(format.mime);
@@ -1847,427 +1787,12 @@ function updateQualityField(formatSelect, qualityField, valueLabel, qualityInput
   valueLabel.textContent = qualityInput.value + "%";
 }
 
-function showTool(name) {
-  activeTool = name;
-  if (els.emptyState) els.emptyState.classList.add("hidden");
-  if (els.previewWrap) els.previewWrap.classList.add("hidden");
-  if (els.cropPanel) els.cropPanel.classList.add("hidden");
-  if (els.combinePanel) els.combinePanel.classList.toggle("hidden", name !== "combine");
-  if (els.joinPanel) els.joinPanel.classList.toggle("hidden", name !== "join");
-  if (typeof setWorkspace === "function") setWorkspace("stitching");
-  setStitchMode(name === "join" ? "join" : "combine");
-  updateButtons();
-}
-
-function disposeToolImages(session) {
-  for (const image of session.images) disposeImage(image);
-  session.images = [];
-}
-
-function closeTool() {
-  if (!activeTool) return;
-  disposeToolImages(combineState);
-  disposeToolImages(joinState);
-  disposeStitchImages();
-  combineState.token++;
-  joinState.token++;
-  combineState.key = null;
-  joinState.key = null;
-  activeTool = null;
-  els.combinePanel.classList.add("hidden");
-  els.joinPanel.classList.add("hidden");
-  if (typeof setStitchMode === "function") setStitchMode("multipage");
-  renderPreview();
-  updateButtons();
-  setStatus("Operation cancelled.");
-}
-
-function alignmentOffset(itemSize, totalSize, alignment) {
-  if (alignment === "start") return 0;
-  if (alignment === "end") return totalSize - itemSize;
-  return Math.round((totalSize - itemSize) / 2);
-}
-
-function uniqueOutputName(stem, extension) {
-  const used = new Set(state.pages.map((page) => page.name.toLowerCase()));
-  let name = stem + extension;
-  let n = 2;
-  while (used.has(name.toLowerCase())) name = `${stem}_${n++}${extension}`;
-  return name;
-}
-
-function replacePagesWithResult(firstIndex, secondIndex, blob, name) {
-  const firstPage = state.pages[firstIndex];
-  const secondPage = state.pages[secondIndex];
-  releaseUrl(firstPage.url);
-  releaseUrl(secondPage.url);
-
-  const newPage = { id: nextId++, name, blob, url: makeUrl(blob), edited: true };
-  const remaining = [];
-  let newIndex = -1;
-  state.pages.forEach((page, index) => {
-    if (index === firstIndex) {
-      newIndex = remaining.length;
-      remaining.push(newPage);
-    } else if (index !== secondIndex) {
-      remaining.push(page);
-    }
-  });
-
-  state.pages = remaining;
-  state.current = newIndex >= 0 ? newIndex : 0;
-  state.selected = new Set([state.current]);
-  return newPage;
-}
-
-/* ------------------------------------------------------------------ *
- * Combine two pages
- * ------------------------------------------------------------------ */
-
-async function openCombine() {
-  if (crop || activeTool || exporting || converting || state.pages.length < 2) return;
-  const current = state.current >= 0 ? state.current : 0;
-  const first = clamp(current - 1, 0, state.pages.length - 1);
-  const second = first === current ? Math.min(current + 1, state.pages.length - 1) : current;
-
-  fillPageSelect(els.combinePageA, first);
-  fillPageSelect(els.combinePageB, second, first);
-  if (els.combinePageB.value === els.combinePageA.value) {
-    els.combinePageB.value = String(
-      (Number(els.combinePageA.value) + 1) % state.pages.length
-    );
-  }
-  fillFormatSelect(els.combineFormat, false);
-  els.combineFormat.value = "jpeg";
-  updateQualityField(
-    els.combineFormat,
-    els.combineQualityField,
-    els.combineQualityValue,
-    els.combineQuality
-  );
-  showTool("combine");
-  setStatus("Combine: choose two pages and adjust spacing/alignment.");
-  if (typeof setWorkspace === "function") setWorkspace("stitching");
-  await renderCombinePreview();
-}
-
-function combineLayout(widthA, heightA, widthB, heightB) {
-  const spacing = clamp(Number(els.combineSpacing.value) || 0, 0, 500);
-  const align = els.combineAlign.value;
-  const reversed = els.combineOrder.value === "ba";
-  const [firstW, firstH, secondW, secondH] = reversed
-    ? [widthB, heightB, widthA, heightA]
-    : [widthA, heightA, widthB, heightB];
-
-  if (els.combineDirection.value === "horizontal") {
-    const height = Math.max(firstH, secondH);
-    return {
-      width: firstW + spacing + secondW,
-      height,
-      placements: [
-        { x: 0, y: alignmentOffset(firstH, height, align), reversed },
-        { x: firstW + spacing, y: alignmentOffset(secondH, height, align), reversed: !reversed },
-      ],
-    };
-  }
-  const width = Math.max(firstW, secondW);
-  return {
-    width,
-    height: firstH + spacing + secondH,
-    placements: [
-      { x: alignmentOffset(firstW, width, align), y: 0, reversed },
-      { x: alignmentOffset(secondW, width, align), y: firstH + spacing, reversed: !reversed },
-    ],
-  };
-}
-
-async function renderCombinePreview() {
-  if (activeTool !== "combine") return;
-  const indexA = Number(els.combinePageA.value);
-  const indexB = Number(els.combinePageB.value);
-  if (indexA === indexB) {
-    els.combineInfo.textContent = "Choose two different pages.";
-    return;
-  }
-
-  const key = `${indexA}:${indexB}`;
-  if (!combineState.key || combineState.key !== key || combineState.images.length !== 2) {
-    const token = ++combineState.token;
-    disposeToolImages(combineState);
-    try {
-      combineState.images = await Promise.all([
-        decodeImage(state.pages[indexA].blob),
-        decodeImage(state.pages[indexB].blob),
-      ]);
-    } catch (err) {
-      els.combineInfo.textContent = "Could not decode the selected pages.";
-      return;
-    }
-    if (token !== combineState.token || activeTool !== "combine") {
-      disposeToolImages(combineState);
-      return;
-    }
-    combineState.key = key;
-  }
-
-  const [imageA, imageB] = combineState.images;
-  const widthA = imageA.width || imageA.naturalWidth;
-  const heightA = imageA.height || imageA.naturalHeight;
-  const widthB = imageB.width || imageB.naturalWidth;
-  const heightB = imageB.height || imageB.naturalHeight;
-  const layout = combineLayout(widthA, heightA, widthB, heightB);
-  drawStitchPreview(
-    els.combinePreview,
-    layout,
-    [imageA, imageB],
-    els.combineInfo,
-    1400
-  );
-}
-
-async function saveCombine() {
-  if (activeTool !== "combine" || !combineState.images.length) return;
-  const indexA = Number(els.combinePageA.value);
-  const indexB = Number(els.combinePageB.value);
-  if (indexA === indexB || combineState.images.length !== 2) return;
-
-  const [imageA, imageB] = combineState.images;
-  const widthA = imageA.width || imageA.naturalWidth;
-  const heightA = imageA.height || imageA.naturalHeight;
-  const widthB = imageB.width || imageB.naturalWidth;
-  const heightB = imageB.height || imageB.naturalHeight;
-  const layout = combineLayout(widthA, heightA, widthB, heightB);
-
-  const format = formatFromValue(els.combineFormat.value);
-  const quality = isLossyMime(format.mime)
-    ? clamp(Number(els.combineQuality.value) / 100, 0.1, 1)
-    : undefined;
-  const firstIndex = els.combineOrder.value === "ba" ? indexB : indexA;
-
-  els.combineSaveBtn.disabled = true;
-  try {
-    const canvas = renderStitchFull(layout, [imageA, imageB]);
-    const blob = await canvasToBlob(canvas, format.mime, quality);
-    const stem = `combined_${state.pages[firstIndex].name.replace(/\.[^.]+$/, "")}`;
-    const name = uniqueOutputName(stem, format.ext);
-    closeTool();
-    replacePagesWithResult(firstIndex, indexA === firstIndex ? indexB : indexA, blob, name);
-    renderAll();
-    showSuccess(`Combined pages saved as ${name}.`);
-  } catch (err) {
-    showError("Could not save combined page: " + err.message);
-  } finally {
-    els.combineSaveBtn.disabled = false;
-  }
-}
-
-/* ------------------------------------------------------------------ *
- * Join split edges (manual alignment)
- * ------------------------------------------------------------------ */
-
-async function openJoin() {
-  if (crop || activeTool || exporting || converting || state.pages.length < 2) return;
-  const current = state.current >= 0 ? state.current : 0;
-  fillPageSelect(els.joinPageA, clamp(current - 1, 0, state.pages.length - 1));
-  fillPageSelect(els.joinPageB, clamp(current + 1, 0, state.pages.length - 1), Number(els.joinPageA.value));
-  if (els.joinPageB.value === els.joinPageA.value) {
-    els.joinPageB.value = String((Number(els.joinPageA.value) + 1) % state.pages.length);
-  }
-  fillFormatSelect(els.joinFormat, false);
-  els.joinFormat.value = "jpeg";
-  updateQualityField(
-    els.joinFormat,
-    els.joinQualityField,
-    els.joinQualityValue,
-    els.joinQuality
-  );
-  resetJoinControls(false);
-  showTool("join");
-  setStatus("Join: adjust overlap/offsets until the artwork edges line up.");
-  if (typeof setWorkspace === "function") setWorkspace("stitching");
-  await renderJoinPreview();
-}
-
-function resetJoinControls(render = true) {
-  els.joinOverlap.value = "0";
-  els.joinOffsetX.value = "0";
-  els.joinOffsetY.value = "0";
-  els.joinAlign.value = "center";
-  els.joinZoom.value = "100";
-  els.joinZoomValue.textContent = "100%";
-  if (render) renderJoinPreview();
-}
-
-function joinLayout(widthA, heightA, widthB, heightB) {
-  const overlap = Number(els.joinOverlap.value) || 0;
-  const offsetX = Number(els.joinOffsetX.value) || 0;
-  const offsetY = Number(els.joinOffsetY.value) || 0;
-  const align = els.joinAlign.value;
-  let xB;
-  let yB;
-
-  if (els.joinDirection.value === "horizontal") {
-    xB = widthA - overlap + offsetX;
-    // Align B relative to A, allowing negative values for manual adjustment.
-    yB = alignmentOffset(heightB, heightA, align) + offsetY;
-  } else {
-    xB = (align === "start" ? 0 : align === "end" ? widthA - widthB : Math.round((widthA - widthB) / 2)) + offsetX;
-    yB = heightA - overlap + offsetY;
-  }
-
-  const minX = Math.min(0, xB);
-  const minY = Math.min(0, yB);
-  const maxX = Math.max(widthA, xB + widthB);
-  const maxY = Math.max(heightA, yB + heightB);
-  return {
-    width: Math.max(1, maxX - minX),
-    height: Math.max(1, maxY - minY),
-    originX: -minX,
-    originY: -minY,
-    placements: [
-      { x: 0, y: 0 },
-      { x: xB, y: yB },
-    ],
-  };
-}
-
-function drawStitchPreview(canvas, layout, images, info, maxDimension, zoom = 1) {
-  const scale = Math.min(1, maxDimension / Math.max(layout.width, layout.height));
-  canvas.width = Math.max(1, Math.round(layout.width * scale));
-  canvas.height = Math.max(1, Math.round(layout.height * scale));
-  if (zoom !== 1) {
-    canvas.style.width = Math.round(layout.width * zoom) + "px";
-    canvas.style.height = Math.round(layout.height * zoom) + "px";
-  } else {
-    canvas.style.width = "";
-    canvas.style.height = "";
-  }
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-
-  layout.placements.forEach((placement, index) => {
-    const image = images[index];
-    const x = ((placement.x || 0) - (layout.originX || 0)) * scale;
-    const y = ((placement.y || 0) - (layout.originY || 0)) * scale;
-    const imageW = (image.width || image.naturalWidth) * scale;
-    const imageH = (image.height || image.naturalHeight) * scale;
-    ctx.drawImage(image, Math.round(x), Math.round(y), Math.round(imageW), Math.round(imageH));
-  });
-
-  info.textContent =
-    `${layout.width} × ${layout.height} px` +
-    (layout.originX || layout.originY ? ` · offset ${layout.originX}, ${layout.originY}` : "");
-}
-
-function renderStitchFull(layout, images) {
-  const size = assertCanvasSize(layout.width, layout.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = size.width;
-  canvas.height = size.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not get a 2D canvas context.");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  layout.placements.forEach((placement, index) => {
-    const image = images[index];
-    ctx.drawImage(
-      image,
-      Math.round(placement.x - (layout.originX || 0)),
-      Math.round(placement.y - (layout.originY || 0)),
-      image.width || image.naturalWidth,
-      image.height || image.naturalHeight
-    );
-  });
-  return canvas;
-}
-
-async function renderJoinPreview() {
-  if (activeTool !== "join") return;
-  const indexA = Number(els.joinPageA.value);
-  const indexB = Number(els.joinPageB.value);
-  if (indexA === indexB) {
-    els.joinInfo.textContent = "Choose two different pages.";
-    return;
-  }
-
-  const key = `${indexA}:${indexB}`;
-  if (!joinState.key || joinState.key !== key || joinState.images.length !== 2) {
-    const token = ++joinState.token;
-    disposeToolImages(joinState);
-    try {
-      joinState.images = await Promise.all([
-        decodeImage(state.pages[indexA].blob),
-        decodeImage(state.pages[indexB].blob),
-      ]);
-    } catch (err) {
-      els.joinInfo.textContent = "Could not decode the selected pages.";
-      return;
-    }
-    if (token !== joinState.token || activeTool !== "join") {
-      disposeToolImages(joinState);
-      return;
-    }
-    joinState.key = key;
-  }
-
-  const [imageA, imageB] = joinState.images;
-  const layout = joinLayout(
-    imageA.width || imageA.naturalWidth,
-    imageA.height || imageA.naturalHeight,
-    imageB.width || imageB.naturalWidth,
-    imageB.height || imageB.naturalHeight
-  );
-  const zoom = clamp(Number(els.joinZoom.value) / 100, 0.25, 2);
-  els.joinZoomValue.textContent = els.joinZoom.value + "%";
-  drawStitchPreview(els.joinPreview, layout, joinState.images, els.joinInfo, 1400, zoom);
-}
-
-async function saveJoin() {
-  if (activeTool !== "join" || joinState.images.length !== 2) return;
-  const indexA = Number(els.joinPageA.value);
-  const indexB = Number(els.joinPageB.value);
-  if (indexA === indexB) return;
-
-  const [imageA, imageB] = joinState.images;
-  const layout = joinLayout(
-    imageA.width || imageA.naturalWidth,
-    imageA.height || imageA.naturalHeight,
-    imageB.width || imageB.naturalWidth,
-    imageB.height || imageB.naturalHeight
-  );
-  const format = formatFromValue(els.joinFormat.value);
-  const quality = isLossyMime(format.mime)
-    ? clamp(Number(els.joinQuality.value) / 100, 0.1, 1)
-    : undefined;
-
-  els.joinSaveBtn.disabled = true;
-  try {
-    const canvas = renderStitchFull(layout, joinState.images);
-    const blob = await canvasToBlob(canvas, format.mime, quality);
-    const stem = `joined_${state.pages[indexA].name.replace(/\.[^.]+$/, "")}`;
-    const name = uniqueOutputName(stem, format.ext);
-    closeTool();
-    replacePagesWithResult(indexA, indexB, blob, name);
-    renderAll();
-    showSuccess(`Joined image saved as ${name}.`);
-  } catch (err) {
-    showError("Could not save joined image: " + err.message);
-  } finally {
-    els.joinSaveBtn.disabled = false;
-  }
-}
-
 /* ------------------------------------------------------------------ *
  * Direct format conversion (one page / whole chapter)
  * ------------------------------------------------------------------ */
 
 function openConvertModal() {
-  if (crop || activeTool || exporting || converting || !state.pages.length) return;
+  if (crop || exporting || converting || !state.pages.length) return;
   fillFormatSelect(els.convertFormat, false);
   els.convertFormat.value = "jpeg";
   updateQualityField(
@@ -2407,9 +1932,6 @@ function onKeyDown(event) {
     if (crop) {
       closeCrop();
       event.preventDefault();
-    } else if (activeTool) {
-      closeTool();
-      event.preventDefault();
     } else if (!els.convertModal.classList.contains("hidden")) {
       closeConvertModal();
       event.preventDefault();
@@ -2423,7 +1945,6 @@ function onKeyDown(event) {
   if (
     !els.modal.classList.contains("hidden") ||
     !els.convertModal.classList.contains("hidden") ||
-    activeTool ||
     exporting ||
     converting
   ) {
@@ -2469,9 +1990,6 @@ function init() {
   els.prevBtn.addEventListener("click", goPrev);
   els.nextBtn.addEventListener("click", goNext);
   els.cropBtn.addEventListener("click", openCrop);
-  els.combineBtn.addEventListener("click", openCombine);
-  els.joinBtn.addEventListener("click", openJoin);
-  els.convertBtn.addEventListener("click", openConvertModal);
   els.deletePageBtn.addEventListener("click", deleteCurrent);
   els.deleteSelectedBtn.addEventListener("click", deleteSelectedPages);
   els.exportBtn.addEventListener("click", openExportModal);
@@ -2486,58 +2004,6 @@ function init() {
   els.cropResetBtn.addEventListener("click", resetCrop);
   els.cropCancelBtn.addEventListener("click", closeCrop);
   els.cropApplyBtn.addEventListener("click", applyCrop);
-
-  // Combine controls
-  els.combineCancelBtn.addEventListener("click", closeTool);
-  els.combineSaveBtn.addEventListener("click", saveCombine);
-  els.combineFormat.addEventListener("change", () => {
-    updateQualityField(
-      els.combineFormat,
-      els.combineQualityField,
-      els.combineQualityValue,
-      els.combineQuality
-    );
-  });
-  els.combineQuality.addEventListener("input", () => {
-    els.combineQualityValue.textContent = els.combineQuality.value + "%";
-  });
-  for (const control of [
-    els.combinePageA,
-    els.combinePageB,
-    els.combineDirection,
-    els.combineOrder,
-    els.combineSpacing,
-    els.combineAlign,
-  ]) {
-    const handler = () => renderCombinePreview();
-    control.addEventListener("change", handler);
-    control.addEventListener("input", handler);
-  }
-
-  // Join controls
-  els.joinCancelBtn.addEventListener("click", closeTool);
-  els.joinSaveBtn.addEventListener("click", saveJoin);
-  els.joinResetBtn.addEventListener("click", () => resetJoinControls());
-  els.joinFormat.addEventListener("change", () => {
-    updateQualityField(els.joinFormat, els.joinQualityField, els.joinQualityValue, els.joinQuality);
-  });
-  els.joinQuality.addEventListener("input", () => {
-    els.joinQualityValue.textContent = els.joinQuality.value + "%";
-  });
-  for (const control of [
-    els.joinPageA,
-    els.joinPageB,
-    els.joinDirection,
-    els.joinOverlap,
-    els.joinOffsetX,
-    els.joinOffsetY,
-    els.joinAlign,
-  ]) {
-    const handler = () => renderJoinPreview();
-    control.addEventListener("change", handler);
-    control.addEventListener("input", handler);
-  }
-  els.joinZoom.addEventListener("input", renderJoinPreview);
 
   // Conversion modal
   els.convertCloseBtn.addEventListener("click", closeConvertModal);
@@ -2625,15 +2091,9 @@ function init() {
 init();
 
 /* ------------------------------------------------------------------ *
- * Redesign: workspaces, multi-page stitching, export destinations
+ * Redesign: workspaces, export destinations
  * ------------------------------------------------------------------ */
 
-const MAX_CANVAS_DIMENSION = 16384;
-const MAX_CANVAS_AREA = 16_000_000;
-
-let stitchMode = "multipage";
-let stitchDragIndex = null;
-const stitchState = { order: [], images: new Map(), key: "", token: 0 };
 window.batchSelected = new Set();
 
 function setWorkspace(name) {
@@ -2645,7 +2105,6 @@ function setWorkspace(name) {
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.classList.toggle("active", button.dataset.workspace === workspace);
   });
-  if (workspace === "stitching") renderStitch();
   if (workspace === "batch") renderBatch();
   if (workspace === "export") {
     updateExportHint();
@@ -2653,594 +2112,6 @@ function setWorkspace(name) {
   } else if (typeof releasePreviewResult === "function") {
     releasePreviewResult();
   }
-}
-
-function setStitchMode(mode) {
-  stitchMode = mode;
-  document.querySelectorAll(".stitch-mode").forEach((button) => {
-    button.classList.toggle("active", button.dataset.stitch === mode);
-  });
-  document.querySelectorAll("[data-stitch-panel]").forEach((panel) => {
-    panel.classList.toggle("hidden", panel.dataset.stitchPanel !== mode);
-  });
-  if (mode === "multipage" && els.stitchPanel) els.stitchPanel.classList.remove("hidden");
-  if (mode !== "multipage" && els.stitchPanel) els.stitchPanel.classList.add("hidden");
-}
-
-function renderStitch() {
-  if (!els.stitchPagePicker) return;
-  // Remove any selected indices that no longer exist.
-  stitchState.order = stitchState.order.filter(
-    (index) => Number.isInteger(index) && index >= 0 && index < state.pages.length
-  );
-
-  const pickerFragment = document.createDocumentFragment();
-  state.pages.forEach((page, index) => {
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "stitch-chip" + (stitchState.order.includes(index) ? " selected" : "");
-    chip.dataset.index = String(index);
-
-    const img = document.createElement("img");
-    img.src = page.url;
-    img.alt = `Page ${index + 1}`;
-    img.loading = "lazy";
-    img.draggable = false;
-
-    const label = document.createElement("span");
-    label.textContent = `${index + 1}. ${page.name}`;
-
-    chip.append(img, label);
-    chip.addEventListener("click", () => toggleStitchPage(index));
-    pickerFragment.appendChild(chip);
-  });
-  els.stitchPagePicker.replaceChildren(pickerFragment);
-  renderStitchSelectedList();
-  renderStitchPreview();
-}
-
-function renderStitchSelectedList() {
-  if (!els.stitchSelectedList) return;
-  els.stitchSelectedBadge.textContent = String(stitchState.order.length);
-  const fragment = document.createDocumentFragment();
-
-  if (stitchState.order.length === 0) {
-    const p = document.createElement("p");
-    p.className = "sidebar-empty";
-    p.textContent = "Select 2 or more pages to stitch.";
-    fragment.appendChild(p);
-  } else {
-    stitchState.order.forEach((pageIndex, position) => {
-      const page = state.pages[pageIndex];
-      if (!page) return;
-
-      const item = document.createElement("div");
-      item.className = "stitch-item";
-
-      const img = document.createElement("img");
-      img.src = page.url;
-      img.alt = `Page ${pageIndex + 1}`;
-
-      const name = document.createElement("span");
-      name.className = "stitch-name";
-      name.textContent = `${position + 1}. ${page.name}`;
-
-      const actions = document.createElement("div");
-      actions.className = "stitch-actions";
-
-      const up = document.createElement("button");
-      up.type = "button";
-      up.title = "Move earlier";
-      up.textContent = "↑";
-      up.disabled = position === 0;
-      up.addEventListener("click", () => stitchMove(position, -1));
-
-      const down = document.createElement("button");
-      down.type = "button";
-      down.title = "Move later";
-      down.textContent = "↓";
-      down.disabled = position === stitchState.order.length - 1;
-      down.addEventListener("click", () => stitchMove(position, 1));
-
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.title = "Remove from stitch";
-      remove.textContent = "×";
-      remove.addEventListener("click", () => stitchRemove(position));
-
-      actions.append(up, down, remove);
-      item.append(img, name, actions);
-      item.draggable = true;
-      item.addEventListener("dragstart", (event) => {
-        stitchDragIndex = position;
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", String(position));
-        item.classList.add("dragging");
-      });
-      item.addEventListener("dragend", () => item.classList.remove("dragging", "drag-over"));
-      item.addEventListener("dragover", (event) => {
-        event.preventDefault();
-        item.classList.add("drag-over");
-      });
-      item.addEventListener("dragleave", () => item.classList.remove("drag-over"));
-      item.addEventListener("drop", (event) => {
-        event.preventDefault();
-        item.classList.remove("drag-over");
-        const from =
-          stitchDragIndex !== null
-            ? stitchDragIndex
-            : Number(event.dataTransfer.getData("text/plain"));
-        if (Number.isInteger(from)) stitchMove(from, position - from);
-        stitchDragIndex = null;
-      });
-      fragment.appendChild(item);
-    });
-  }
-  els.stitchSelectedList.replaceChildren(fragment);
-}
-
-function toggleStitchPage(index) {
-  const pos = stitchState.order.indexOf(index);
-  if (pos >= 0) stitchState.order.splice(pos, 1);
-  else stitchState.order.push(index);
-  renderStitch();
-}
-
-function stitchMove(position, delta) {
-  const next = position + delta;
-  if (next < 0 || next >= stitchState.order.length) return;
-  const [item] = stitchState.order.splice(position, 1);
-  stitchState.order.splice(next, 0, item);
-  renderStitchSelectedList();
-  renderStitchPreview();
-}
-
-function stitchRemove(position) {
-  stitchState.order.splice(position, 1);
-  renderStitch();
-}
-
-function stitchSelectAll() {
-  stitchState.order = state.pages.map((_, index) => index);
-  renderStitch();
-}
-
-function stitchClear() {
-  stitchState.order = [];
-  disposeStitchImages();
-  renderStitch();
-}
-
-function disposeStitchImages() {
-  for (const image of stitchState.images.values()) disposeImage(image);
-  stitchState.images = new Map();
-  stitchState.key = "";
-}
-
-function stitchResetOrder() {
-  stitchState.order.sort((a, b) => a - b);
-  renderStitch();
-}
-
-function assertCanvasSize(width, height) {
-  width = Math.round(width);
-  height = Math.round(height);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
-    throw new Error("Stitched image would have invalid dimensions.");
-  }
-  if (width > MAX_CANVAS_DIMENSION || height > MAX_CANVAS_DIMENSION) {
-    throw new Error(
-      `Stitched image would be ${width}×${height}px, exceeding the browser canvas limit of ${MAX_CANVAS_DIMENSION}px per side. ` +
-        `Remove pages, reduce spacing/overlap, or stitch in smaller groups.`
-    );
-  }
-  if (width * height > MAX_CANVAS_AREA) {
-    throw new Error(
-      `Stitched image would contain ${Math.round(width * height).toLocaleString()} pixels, exceeding this app's safe canvas limit. ` +
-        `Remove pages or stitch in smaller groups.`
-    );
-  }
-  return { width, height };
-}
-
-function computeStitchLayout(images, settings) {
-  const spacing = clamp(Number(settings.spacing) || 0, 0, 500);
-  const overlap = clamp(Number(settings.overlap) || 0, 0, 100000);
-  const align = settings.align;
-  const horizontal = settings.direction === "horizontal";
-
-  let cross = 0;
-  for (const image of images) {
-    cross = Math.max(cross, horizontal ? image.height || image.naturalHeight : image.width || image.naturalWidth);
-  }
-
-  const placements = [];
-  let cursor = 0;
-  for (const image of images) {
-    const w = image.width || image.naturalWidth;
-    const h = image.height || image.naturalHeight;
-    const itemCross = horizontal ? h : w;
-    const crossPos = align === "start" ? 0 : align === "end" ? cross - itemCross : Math.round((cross - itemCross) / 2);
-
-    if (horizontal) placements.push({ x: cursor, y: crossPos, w, h });
-    else placements.push({ x: crossPos, y: cursor, w, h });
-
-    const advance = (horizontal ? w : h) + spacing - overlap;
-    cursor += Math.max(1, advance);
-  }
-
-  let width;
-  let height;
-  if (horizontal) {
-    const last = placements[placements.length - 1];
-    width = last ? last.x + last.w : 1;
-    height = cross || 1;
-  } else {
-    const last = placements[placements.length - 1];
-    width = cross || 1;
-    height = last ? last.y + last.h : 1;
-  }
-
-  // Normalize negative positions if any overlap/alignment pushes content negative.
-  let minX = 0;
-  let minY = 0;
-  for (const p of placements) {
-    minX = Math.min(minX, p.x);
-    minY = Math.min(minY, p.y);
-  }
-  if (minX < 0 || minY < 0) {
-    for (const p of placements) {
-      p.x -= minX;
-      p.y -= minY;
-    }
-    width += -minX;
-    height += -minY;
-  }
-
-  return {
-    width: Math.max(1, Math.round(width)),
-    height: Math.max(1, Math.round(height)),
-    placements,
-  };
-}
-
-function isLayoutSafe(layout) {
-  return (
-    layout.width <= MAX_CANVAS_DIMENSION &&
-    layout.height <= MAX_CANVAS_DIMENSION &&
-    layout.width * layout.height <= MAX_CANVAS_AREA
-  );
-}
-
-function stitchLayout(images, settings) {
-  const layout = computeStitchLayout(images, settings);
-  const size = assertCanvasSize(layout.width, layout.height);
-  return { ...layout, width: size.width, height: size.height };
-}
-
-function drawStitchImages(canvas, layout, images, maxDimension = 1400) {
-  const scale = Math.min(1, maxDimension / Math.max(layout.width, layout.height));
-  canvas.width = Math.max(1, Math.round(layout.width * scale));
-  canvas.height = Math.max(1, Math.round(layout.height * scale));
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not get a 2D canvas context.");
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  layout.placements.forEach((placement, index) => {
-    ctx.drawImage(
-      images[index],
-      Math.round(placement.x * scale),
-      Math.round(placement.y * scale),
-      Math.round(placement.w * scale),
-      Math.round(placement.h * scale)
-    );
-  });
-  return scale;
-}
-
-async function getStitchImages() {
-  const order = [...stitchState.order];
-  const key = order.join(",");
-  if (stitchState.key === key && stitchState.images.size === order.length) {
-    return order.map((index) => stitchState.images.get(index)).filter(Boolean);
-  }
-  disposeStitchImages(); // releases any previously decoded ImageBitmaps
-  stitchState.key = key;
-  const settled = await Promise.allSettled(
-    order.map((index) => decodeImage(state.pages[index].blob))
-  );
-  const images = [];
-  let firstError = null;
-  for (const result of settled) {
-    if (result.status === "fulfilled") images.push(result.value);
-    else firstError = firstError || result.reason;
-  }
-  if (firstError) {
-    for (const image of images) disposeImage(image);
-    stitchState.images = new Map();
-    stitchState.key = "";
-    throw firstError;
-  }
-  // Bail out if selection/order changed while decoding.
-  if (stitchState.order.join(",") !== key) {
-    for (const image of images) disposeImage(image);
-    return getStitchImages();
-  }
-  order.forEach((index, i) => stitchState.images.set(index, images[i]));
-  return images;
-}
-
-function readStitchSettings() {
-  return {
-    direction: els.stitchDirection.value,
-    align: els.stitchAlign.value,
-    spacing: Number(els.stitchSpacing.value) || 0,
-    overlap: Number(els.stitchOverlap.value) || 0,
-    outputMode: els.stitchOutputMode ? els.stitchOutputMode.value : "single",
-  };
-}
-
-async function renderStitchPreview() {
-  if (!els.stitchPreview || stitchMode !== "multipage") return;
-  const token = ++stitchState.token;
-
-  if (stitchState.order.length < 2) {
-    els.stitchInfo.textContent = `Select ${2 - stitchState.order.length} more page(s).`;
-    const canvas = els.stitchPreview;
-    canvas.width = 1;
-    canvas.height = 1;
-    return;
-  }
-
-  let images;
-  try {
-    images = await getStitchImages();
-  } catch (err) {
-    els.stitchInfo.textContent = "Could not decode a selected page.";
-    return;
-  }
-  if (token !== stitchState.token) return;
-
-  try {
-    const layout = computeStitchLayout(images, readStitchSettings());
-    // Preview is always scaled down; no full-size output canvas is allocated.
-    drawStitchImages(els.stitchPreview, layout, images, 1400);
-    const safe = isLayoutSafe(layout);
-    els.stitchInfo.textContent =
-      `${stitchState.order.length} pages · full output ${layout.width}×${layout.height}px` +
-      (safe
-        ? ` · fits safe canvas limits`
-        : ` · exceeds safe canvas limits; choose "Split into multiple pages" for oversized output`);
-  } catch (err) {
-    els.stitchInfo.textContent = err.message;
-  }
-}
-
-function replaceManyWithResults(indices, results) {
-  const removeSet = new Set(indices);
-  const insertAt = Math.min(...indices);
-  for (const index of indices) {
-    const page = state.pages[index];
-    if (page) releaseUrl(page.url);
-  }
-  const newPages = results.map((result) => ({
-    id: nextId++,
-    name: result.name,
-    blob: result.blob,
-    url: makeUrl(result.blob),
-    edited: true,
-  }));
-  const remaining = [];
-  let newIndex = 0;
-  let inserted = false;
-  state.pages.forEach((page, index) => {
-    if (index === insertAt && !inserted) {
-      newIndex = remaining.length;
-      remaining.push(...newPages);
-      inserted = true;
-    }
-    if (!removeSet.has(index)) remaining.push(page);
-  });
-  if (!inserted) {
-    newIndex = remaining.length;
-    remaining.push(...newPages);
-  }
-  state.pages = remaining;
-  state.current = newIndex;
-  state.selected = new Set([newIndex]);
-}
-
-function replaceManyWithResult(indices, blob, name) {
-  replaceManyWithResults(indices, [{ blob, name }]);
-}
-
-async function saveStitch() {
-  if (stitchMode !== "multipage") return;
-  if (stitchState.order.length < 2) {
-    showError("Select at least two pages to stitch.");
-    return;
-  }
-
-  let images;
-  try {
-    images = await getStitchImages();
-  } catch (err) {
-    showError("Could not decode a selected page: " + err.message);
-    return;
-  }
-
-  const orderSnapshot = [...stitchState.order];
-  const indices = [...orderSnapshot].sort((a, b) => a - b);
-  const format = formatFromValue(els.stitchFormat.value);
-  const quality = isLossyMime(format.mime)
-    ? clamp(Number(els.stitchQuality.value) / 100, 0.1, 1)
-    : undefined;
-  const settings = readStitchSettings();
-  const stem = "stitched_" + (state.pages[indices[0]]?.name.replace(/\.[^.]+$/, "") || "pages");
-
-  els.stitchSaveBtn.disabled = true;
-  try {
-    const layout = computeStitchLayout(images, settings);
-    const safe = isLayoutSafe(layout);
-    const outputMode = settings.outputMode || "single";
-
-    if (outputMode === "split" || !safe) {
-      if (!safe && outputMode !== "split") {
-        showError(
-          `Output would be ${layout.width}×${layout.height}px, exceeding safe canvas limits ` +
-            `(${MAX_CANVAS_DIMENSION}px/side, ${MAX_CANVAS_AREA.toLocaleString()} pixels). ` +
-            `Choose "Split into multiple pages" to produce several safe images without cropping or discarding content.`
-        );
-        return;
-      }
-      await applySplitStitch(layout, images, indices, format, quality, stem);
-      return;
-    }
-
-    await applySingleStitch(layout, images, indices, format, quality, stem);
-  } catch (err) {
-    showError(
-      "Could not save stitched image: " + err.message +
-        ". If this is a canvas encoder limit, choose split output."
-    );
-  } finally {
-    els.stitchSaveBtn.disabled = false;
-  }
-}
-
-async function applySingleStitch(layout, images, indices, format, quality, stem) {
-  let canvas;
-  try {
-    // assertCanvasSize throws before any canvas allocation for oversized output.
-    assertCanvasSize(layout.width, layout.height);
-    canvas = document.createElement("canvas");
-    canvas.width = layout.width;
-    canvas.height = layout.height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not get a 2D canvas context.");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    layout.placements.forEach((placement, index) => {
-      ctx.drawImage(
-        images[index],
-        Math.round(placement.x),
-        Math.round(placement.y),
-        placement.w,
-        placement.h
-      );
-    });
-
-    let blob;
-    try {
-      blob = await canvasToBlob(canvas, format.mime, quality);
-    } catch (err) {
-      throw new Error("Could not encode stitched image: " + err.message);
-    }
-
-    const name = uniqueOutputName(stem, format.ext);
-    // Originals are only replaced after the stitched image has been produced.
-    replaceManyWithResult(indices, blob, name);
-    stitchState.order = [];
-    disposeStitchImages();
-    renderAll();
-    renderStitch();
-    showSuccess(`Stitched ${indices.length} pages saved as ${name}.`);
-  } finally {
-    if (canvas) {
-      canvas.width = 1;
-      canvas.height = 1;
-    }
-  }
-}
-
-function splitLayoutIntoTiles(layout) {
-  let tileW = Math.min(layout.width, MAX_CANVAS_DIMENSION);
-  let tileH = Math.min(layout.height, MAX_CANVAS_DIMENSION);
-  // Shrink tiles until total pixel count per tile is safe.
-  while (tileW * tileH > MAX_CANVAS_AREA && (tileW > 1 || tileH > 1)) {
-    if (tileW >= tileH) tileW = Math.max(1, Math.floor(tileW * 0.9));
-    else tileH = Math.max(1, Math.floor(tileH * 0.9));
-  }
-  const tiles = [];
-  for (let y = 0; y < layout.height; y += tileH) {
-    for (let x = 0; x < layout.width; x += tileW) {
-      tiles.push({
-        x,
-        y,
-        w: Math.min(tileW, layout.width - x),
-        h: Math.min(tileH, layout.height - y),
-      });
-    }
-  }
-  return tiles;
-}
-
-async function renderTileToBlob(layout, images, tile, mime, quality) {
-  let canvas;
-  try {
-    // Each output tile is safe; no enormous full-size canvas is created.
-    assertCanvasSize(tile.w, tile.h);
-    canvas = document.createElement("canvas");
-    canvas.width = tile.w;
-    canvas.height = tile.h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not get a 2D canvas context.");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, tile.w, tile.h);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-
-    layout.placements.forEach((placement, index) => {
-      // Canvas clips content outside this tile; no page content is cropped
-      // from the complete stitched result because adjacent tiles retain it.
-      ctx.drawImage(
-        images[index],
-        placement.x - tile.x,
-        placement.y - tile.y,
-        placement.w,
-        placement.h
-      );
-    });
-
-    return await canvasToBlob(canvas, mime, quality);
-  } finally {
-    if (canvas) {
-      canvas.width = 1;
-      canvas.height = 1;
-    }
-  }
-}
-
-async function applySplitStitch(layout, images, indices, format, quality, stem) {
-  const tiles = splitLayoutIntoTiles(layout);
-  const results = [];
-  for (let i = 0; i < tiles.length; i++) {
-    let blob;
-    try {
-      blob = await renderTileToBlob(layout, images, tiles[i], format.mime, quality);
-    } catch (err) {
-      throw new Error(`Could not encode split page ${i + 1}: ` + err.message);
-    }
-    results.push({
-      blob,
-      name: uniqueOutputName(`${stem}_part${i + 1}`, format.ext),
-    });
-  }
-
-  // Originals are only replaced after every tile has been produced.
-  replaceManyWithResults(indices, results);
-  stitchState.order = [];
-  disposeStitchImages();
-  renderAll();
-  renderStitch();
-  showSuccess(
-    `Stitched ${indices.length} pages saved as ${results.length} split page${results.length === 1 ? "" : "s"} ` +
-      `without dropping content.`
-  );
 }
 
 /* ------------------------------------------------------------------ *
@@ -3486,27 +2357,6 @@ function applyQualityMode() {
 
 function setupRedesign() {
   Object.assign(els, {
-    stitchPanel: $("stitchPanel"),
-    stitchSelectedBadge: $("stitchSelectedBadge"),
-    stitchSelectAllBtn: $("stitchSelectAllBtn"),
-    stitchClearBtn: $("stitchClearBtn"),
-    stitchSelectedList: $("stitchSelectedList"),
-    stitchPagePicker: $("stitchPagePicker"),
-    stitchDirection: $("stitchDirection"),
-    stitchAlign: $("stitchAlign"),
-    stitchSpacing: $("stitchSpacing"),
-    stitchOverlap: $("stitchOverlap"),
-    stitchOutputMode: $("stitchOutputMode"),
-    stitchFormat: $("stitchFormat"),
-    stitchQualityField: $("stitchQualityField"),
-    stitchQuality: $("stitchQuality"),
-    stitchQualityValue: $("stitchQualityValue"),
-    stitchInfo: $("stitchInfo"),
-    stitchPreview: $("stitchPreview"),
-    stitchResetBtn: $("stitchResetBtn"),
-    stitchCancelBtn: $("stitchCancelBtn"),
-    stitchSaveBtn: $("stitchSaveBtn"),
-
     batchList: $("batchList"),
     batchCountBadge: $("batchCountBadge"),
     batchSelectAllBtn: $("batchSelectAllBtn"),
@@ -3541,34 +2391,6 @@ function setupRedesign() {
     });
   }
 
-  document.querySelectorAll(".stitch-mode").forEach((button) => {
-    button.addEventListener("click", () => setStitchMode(button.dataset.stitch));
-  });
-
-  // Multi-page stitching controls
-  els.stitchSelectAllBtn.addEventListener("click", stitchSelectAll);
-  els.stitchClearBtn.addEventListener("click", stitchClear);
-  els.stitchResetBtn.addEventListener("click", stitchResetOrder);
-  els.stitchCancelBtn.addEventListener("click", () => {
-    stitchState.order = [];
-    renderStitch();
-    setStatus("Stitching cancelled; originals unchanged.");
-  });
-  els.stitchSaveBtn.addEventListener("click", saveStitch);
-  fillFormatSelect(els.stitchFormat, false);
-  els.stitchFormat.value = "jpeg";
-  updateQualityField(els.stitchFormat, els.stitchQualityField, els.stitchQualityValue, els.stitchQuality);
-  els.stitchFormat.addEventListener("change", () => {
-    updateQualityField(els.stitchFormat, els.stitchQualityField, els.stitchQualityValue, els.stitchQuality);
-  });
-  els.stitchQuality.addEventListener("input", () => {
-    els.stitchQualityValue.textContent = els.stitchQuality.value + "%";
-  });
-  for (const control of [els.stitchDirection, els.stitchAlign, els.stitchSpacing, els.stitchOverlap]) {
-    control.addEventListener("change", renderStitchPreview);
-    control.addEventListener("input", renderStitchPreview);
-  }
-
   // Batch workspace
   els.batchSelectAllBtn.addEventListener("click", batchSelectAll);
   els.batchExportBtn.addEventListener("click", runBatchExport);
@@ -3579,7 +2401,6 @@ function setupRedesign() {
   els.saveVideosBtn.addEventListener("click", () => saveNewWithPicker("videos"));
   els.saveDesktopBtn.addEventListener("click", () => saveNewWithPicker("desktop"));
   els.browseFolderBtn.addEventListener("click", () => saveNewWithPicker(undefined));
-
 
   // Compression preview triggers
   for (const control of [
@@ -3603,7 +2424,6 @@ function setupRedesign() {
 
   els.previewImage.addEventListener("load", updatePageInfo);
   setWorkspace("library");
-  setStitchMode("multipage");
   renderAll();
   renderBatch();
 }

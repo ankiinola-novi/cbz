@@ -668,8 +668,7 @@ svg {
 }
 
 .btn:focus-visible,
-.nav-item:focus-visible,
-.stitch-mode:focus-visible {
+.nav-item:focus-visible {
   outline: 2px solid rgba(176, 162, 255, 0.9);
   outline-offset: 2px;
 }
@@ -1878,426 +1877,6 @@ select:disabled {
 }
 
 /* --------------------------------------------------------------------------
-   Stitching
-   -------------------------------------------------------------------------- */
-
-.stitch-modes {
-  display: inline-flex;
-  align-self: flex-start;
-  gap: 3px;
-  flex: 0 0 auto;
-  padding: 4px;
-  margin-bottom: 15px;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--surface-1);
-  scrollbar-width: none;
-}
-
-.stitch-modes::-webkit-scrollbar {
-  display: none;
-}
-
-.stitch-mode {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    color 170ms var(--ease-soft),
-    background 170ms var(--ease-soft),
-    box-shadow 170ms var(--ease-soft);
-}
-
-.stitch-mode .icon {
-  width: 14px;
-  height: 14px;
-  opacity: 0.8;
-}
-
-.stitch-mode:hover {
-  color: var(--text-1);
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.stitch-mode.active {
-  color: #fff;
-  background: linear-gradient(180deg, rgba(143, 125, 255, 0.24), rgba(143, 125, 255, 0.12));
-  box-shadow:
-    inset 0 0 0 1px rgba(143, 125, 255, 0.34),
-    0 4px 12px -8px rgba(0, 0, 0, 0.8);
-}
-
-.stitch-mode.active .icon {
-  color: var(--accent-bright);
-  opacity: 1;
-}
-
-.stitch-workspace {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.stitch-layout {
-  display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: minmax(270px, 330px) minmax(0, 1fr);
-  gap: 16px;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.stitch-layout > .panel {
-  margin: 0;
-}
-
-.stitch-select-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 16px;
-  overflow: hidden;
-}
-
-.stitch-select-panel > .muted {
-  flex: 0 0 auto;
-  margin-bottom: 11px;
-  font-size: 11px;
-}
-
-.stitch-selected-list {
-  display: flex;
-  flex: 0 0 auto;
-  flex-direction: column;
-  gap: 6px;
-  min-height: 96px;
-  max-height: clamp(150px, 27vh, 260px);
-  padding-right: 3px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
-.stitch-selected-list > .sidebar-empty {
-  padding: 18px 12px;
-  font-size: 11px;
-}
-
-.stitch-item {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
-  padding: 5px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--surface-2);
-  cursor: grab;
-  transition:
-    background 160ms var(--ease-soft),
-    border-color 160ms var(--ease-soft),
-    opacity 160ms var(--ease-soft);
-}
-
-.stitch-item:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-3);
-}
-
-.stitch-item:active {
-  cursor: grabbing;
-}
-
-.stitch-item.dragging {
-  opacity: 0.5;
-}
-
-.stitch-item.drag-over {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
-}
-
-.stitch-item img {
-  width: 38px;
-  height: 47px;
-  flex: 0 0 auto;
-  border-radius: 5px;
-  background: #090b10;
-  object-fit: cover;
-}
-
-.stitch-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-2);
-  font-size: 10.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stitch-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 3px;
-}
-
-.stitch-actions button {
-  display: grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface-1);
-  color: var(--text-3);
-  font-size: 11px;
-  line-height: 1;
-  cursor: pointer;
-  transition:
-    color 150ms var(--ease-soft),
-    background 150ms var(--ease-soft),
-    border-color 150ms var(--ease-soft);
-}
-
-.stitch-actions button:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: var(--surface-hover);
-  color: var(--text-1);
-}
-
-.stitch-actions button:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.stitch-picker {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-  padding-top: 11px;
-  margin-top: 11px;
-  border-top: 1px solid var(--line);
-}
-
-.stitch-picker-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  flex: 0 0 auto;
-  margin-bottom: 8px;
-  color: var(--text-2);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-}
-
-.stitch-picker-head .muted {
-  color: var(--text-4);
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-
-.stitch-page-picker {
-  display: grid;
-  flex: 1 1 auto;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: 7px;
-  align-content: start;
-  min-width: 0;
-  min-height: 0;
-  padding-right: 3px;
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
-.stitch-page-picker:empty::after {
-  content: "Import a chapter to choose pages.";
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 90px;
-  padding: 16px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-sm);
-  color: var(--text-3);
-  font-size: 11px;
-  text-align: center;
-}
-
-.stitch-chip {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--text-3);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    border-color 160ms var(--ease-soft),
-    background 160ms var(--ease-soft),
-    transform 160ms var(--ease-out);
-}
-
-.stitch-chip:hover {
-  border-color: var(--line-strong);
-  background: var(--surface-3);
-  transform: translateY(-1px);
-}
-
-.stitch-chip.selected {
-  border-color: rgba(143, 125, 255, 0.6);
-  background: rgba(143, 125, 255, 0.1);
-  box-shadow: 0 0 0 1px rgba(143, 125, 255, 0.16);
-}
-
-.stitch-chip img {
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  border-radius: 5px;
-  background: #090b10;
-  object-fit: cover;
-}
-
-.stitch-chip span {
-  padding: 0 2px 2px;
-  overflow: hidden;
-  font-size: 9px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stitch-chip.selected span {
-  color: var(--text-1);
-}
-
-.stitch-right {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  min-height: 0;
-  padding-right: 4px;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-
-.stitch-settings-panel {
-  flex: 0 0 auto;
-  padding: 17px;
-}
-
-.stitch-settings-panel .grid-controls {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.stitch-settings-panel .panel-info {
-  display: block;
-  min-height: 33px;
-  padding: 8px 11px;
-  margin-top: 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.022);
-  color: var(--text-3);
-  font-size: 10.5px;
-}
-
-.stitch-settings-panel .panel-actions {
-  margin-top: 13px;
-  padding-top: 13px;
-}
-
-.stitch-preview-panel {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 300px;
-  padding: 15px;
-}
-
-.stitch-preview-panel .panel-head {
-  flex: 0 0 auto;
-  margin-bottom: 11px;
-}
-
-.panel-stage {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 240px;
-  padding: 14px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background:
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 16px 16px,
-    #090b10;
-}
-
-.panel-stage canvas {
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  background: #fff;
-  box-shadow: var(--shadow-lg);
-}
-
-.stitch-stage {
-  flex: 1 1 auto;
-  min-height: 220px;
-}
-
-/* Stitch tool panels (combine / join) */
-
-#combinePanel,
-#joinPanel {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-#combinePanel .panel-controls,
-#joinPanel .panel-controls {
-  flex: 0 0 auto;
-}
-
-#combinePanel .panel-stage,
-#joinPanel .panel-stage {
-  flex: 1 1 auto;
-  min-height: 280px;
-}
-
-/* --------------------------------------------------------------------------
    Batch
    -------------------------------------------------------------------------- */
 
@@ -3173,9 +2752,6 @@ select:disabled {
     grid-template-columns: 232px minmax(0, 1fr) 264px;
   }
 
-  .stitch-layout {
-    grid-template-columns: minmax(260px, 310px) minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 1200px) {
@@ -3234,14 +2810,7 @@ select:disabled {
     padding: 24px 24px 20px;
   }
 
-  .stitch-layout {
-    grid-template-columns: minmax(250px, 292px) minmax(0, 1fr);
-    gap: 13px;
-  }
 
-  .stitch-settings-panel .grid-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 1080px) {
@@ -3253,9 +2822,6 @@ select:disabled {
     display: none;
   }
 
-  .stitch-layout {
-    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
-  }
 
   .export-grid {
     gap: 13px;
@@ -3312,31 +2878,10 @@ select:disabled {
     overflow: visible;
   }
 
-  .stitch-workspace {
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
 
-  .stitch-layout {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    overflow: visible;
-  }
 
-  .stitch-select-panel {
-    flex: 0 0 auto;
-    height: 430px;
-  }
 
-  .stitch-right {
-    flex: 0 0 auto;
-    overflow: visible;
-  }
 
-  .stitch-preview-panel {
-    min-height: 380px;
-  }
 
   .export-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -3605,13 +3150,7 @@ select:disabled {
     width: 100%;
   }
 
-  .stitch-select-panel {
-    height: 460px;
-  }
 
-  .stitch-page-picker {
-    grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
-  }
 
   .status-local {
     display: none;
@@ -3669,9 +3208,6 @@ select:disabled {
     font-size: 12px;
   }
 
-  .stitch-modes {
-    margin-bottom: 12px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
