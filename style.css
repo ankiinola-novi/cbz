@@ -3220,3 +3220,129 @@ select:disabled {
     scroll-behavior: auto !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Long Strip Mode
+   -------------------------------------------------------------------------- */
+
+.ls-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.ls-settings-panel .grid-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ls-settings-panel .wide-control {
+  grid-column: 1 / -1;
+}
+
+.ls-preview-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 480px;
+  padding: 15px;
+}
+
+.ls-preview-panel .panel-head {
+  flex: 0 0 auto;
+  margin-bottom: 11px;
+  gap: 10px;
+}
+
+.ls-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.ls-zoom input[type="range"] {
+  width: 120px;
+}
+
+.ls-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ls-compare-col {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ls-compare-col.hidden {
+  display: none;
+}
+
+.ls-compare.ls-single {
+  grid-template-columns: 1fr;
+}
+
+.ls-compare-label {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.ls-preview-scroll {
+  flex: 1 1 auto;
+  min-height: 320px;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 0 0 / 16px 16px,
+    #090b10;
+  scrollbar-width: thin;
+}
+
+.ls-preview-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform-origin: top center;
+}
+
+.ls-preview-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: var(--shadow-lg);
+}
+
+.ls-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ls-progress .progress-bar {
+  width: 100%;
+}
+
+@media (max-width: 1080px) {
+  .ls-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ls-compare {
+    grid-template-columns: 1fr;
+  }
+}
