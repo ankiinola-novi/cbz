@@ -4,472 +4,852 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <title>CBZ Editor</title>
+    <meta name="theme-color" content="#08090d" />
+    <title>CBZ Studio — Comic Archive Editor</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <div class="app" data-workspace="library">
-      <header class="app-header">
+    <!-- Icon sprite -->
+    <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-library" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7.5" height="7.5" rx="2"></rect>
+        <rect x="13.5" y="3" width="7.5" height="7.5" rx="2"></rect>
+        <rect x="3" y="13.5" width="7.5" height="7.5" rx="2"></rect>
+        <rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"></rect>
+      </symbol>
+      <symbol id="i-editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+        <circle cx="8.5" cy="9.5" r="1.6"></circle>
+        <path d="M4 17.5l4.8-4.8 3.4 3.4 3.1-3.1L20 17.5"></path>
+      </symbol>
+      <symbol id="i-stitch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l9 4.8-9 4.8-9-4.8L12 3Z"></path>
+        <path d="M3 12l9 4.8 9-4.8"></path>
+        <path d="M3 16.5l9 4.8 9-4.8"></path>
+      </symbol>
+      <symbol id="i-batch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3.5" y="4" width="17" height="4.2" rx="1.6"></rect>
+        <rect x="3.5" y="10" width="17" height="4.2" rx="1.6"></rect>
+        <rect x="3.5" y="16" width="17" height="4.2" rx="1.6"></rect>
+      </symbol>
+      <symbol id="i-export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v11"></path>
+        <path d="M8 10l4 4 4-4"></path>
+        <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path>
+      </symbol>
+      <symbol id="i-import" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 16V5"></path>
+        <path d="M8 9l4-4 4 4"></path>
+        <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"></path>
+      </symbol>
+      <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 18l-6-6 6-6"></path>
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 6l6 6-6 6"></path>
+      </symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 2v14a2 2 0 0 0 2 2h14"></path>
+        <path d="M2 6h14a2 2 0 0 1 2 2v14"></path>
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18"></path>
+        <path d="M8 6V4h8v2"></path>
+        <path d="M19 6l-1 14H6L5 6"></path>
+        <path d="M10 11v5M14 11v5"></path>
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 6l12 12M18 6L6 18"></path>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 12l5 5L20 6"></path>
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"></path>
+        <path d="M9 12l2 2 4-4"></path>
+      </symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"></path>
+      </symbol>
+      <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+        <path d="M3 9h18"></path>
+        <path d="M9 4v5M15 4v5"></path>
+        <path d="M9 14h6"></path>
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2.5"></rect>
+        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+        <path d="M4 18l5-5 4 4 3-3 4 4"></path>
+      </symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7h10M18 7h2M4 17h2M10 17h10"></path>
+        <circle cx="16" cy="7" r="2"></circle>
+        <circle cx="8" cy="17" r="2"></circle>
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M6 2h8l4 4v16H6V2Z"></path>
+        <path d="M14 2v4h4"></path>
+      </symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6L12 3Z"></path>
+        <path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16Z"></path>
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 5v14M5 12h14"></path>
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 11a8 8 0 1 0-2.3 5.7"></path>
+        <path d="M20 4v7h-7"></path>
+      </symbol>
+      <symbol id="i-combine" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="6" width="7" height="12" rx="1.5"></rect>
+        <rect x="14" y="6" width="7" height="12" rx="1.5"></rect>
+        <path d="M10 12h4"></path>
+      </symbol>
+      <symbol id="i-split" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v18"></path>
+        <path d="M5 8l-3 4 3 4"></path>
+        <path d="M19 8l3 4-3 4"></path>
+      </symbol>
+      <symbol id="i-convert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 8h13l-3-3"></path>
+        <path d="M20 16H7l3 3"></path>
+      </symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l9 16H3L12 3Z"></path>
+        <path d="M12 9v5"></path>
+        <circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"></circle>
+      </symbol>
+      <symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 18a8 8 0 1 1 16 0"></path>
+        <path d="M12 18l4-6"></path>
+        <circle cx="12" cy="18" r="1.4"></circle>
+      </symbol>
+      <symbol id="i-download-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M7 17a4 4 0 0 1-.6-8A6 6 0 0 1 18 10a3.5 3.5 0 0 1-.5 7"></path>
+        <path d="M12 12v7"></path>
+        <path d="M9.5 16.5L12 19l2.5-2.5"></path>
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3l9 4.8-9 4.8-9-4.8L12 3Z"></path>
+        <path d="M3 12l9 4.8 9-4.8"></path>
+      </symbol>
+      <symbol id="i-frame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9V5a1 1 0 0 1 1-1h4"></path>
+        <path d="M20 9V5a1 1 0 0 0-1-1h-4"></path>
+        <path d="M4 15v4a1 1 0 0 0 1 1h4"></path>
+        <path d="M20 15v4a1 1 0 0 1-1 1h-4"></path>
+      </symbol>
+    </svg>
+
+    <div class="app">
+      <aside class="app-sidebar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">CBZ</span>
-          <span class="brand-name">CBZ Editor</span>
-          <span class="brand-subtitle">Local comic archive editor</span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg class="icon"><use href="#i-layers"></use></svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">CBZ Studio</span>
+            <span class="brand-subtitle">Archive editor</span>
+          </span>
         </div>
-        <nav class="workspace-nav" aria-label="Workspaces">
-          <button class="nav-item active" data-workspace="library" type="button"><span class="nav-icon">▦</span> Library</button>
-          <button class="nav-item" data-workspace="editor" type="button"><span class="nav-icon">✎</span> Page editor</button>
-          <button class="nav-item" data-workspace="stitching" type="button"><span class="nav-icon">⇹</span> Stitching</button>
-          <button class="nav-item" data-workspace="batch" type="button"><span class="nav-icon">≡</span> Batch</button>
-          <button class="nav-item" data-workspace="export" type="button"><span class="nav-icon">⇩</span> Export</button>
-        </nav>
-        <div class="header-actions">
-          <button id="importBtn" class="btn primary" type="button" title="Open one or more .cbz / .zip archives"><span aria-hidden="true">▣</span> Import CBZ</button>
+
+        <div class="nav-group">
+          <p class="nav-label">Workspaces</p>
+          <nav class="workspace-nav" aria-label="Workspaces">
+            <button class="nav-item active" data-workspace="library" type="button">
+              <span class="nav-icon"><svg class="icon"><use href="#i-library"></use></svg></span>
+              <span class="nav-text">Library</span>
+            </button>
+            <button class="nav-item" data-workspace="editor" type="button">
+              <span class="nav-icon"><svg class="icon"><use href="#i-editor"></use></svg></span>
+              <span class="nav-text">Page editor</span>
+            </button>
+            <button class="nav-item" data-workspace="stitching" type="button">
+              <span class="nav-icon"><svg class="icon"><use href="#i-stitch"></use></svg></span>
+              <span class="nav-text">Stitching</span>
+            </button>
+            <button class="nav-item" data-workspace="batch" type="button">
+              <span class="nav-icon"><svg class="icon"><use href="#i-batch"></use></svg></span>
+              <span class="nav-text">Batch</span>
+            </button>
+            <button class="nav-item" data-workspace="export" type="button">
+              <span class="nav-icon"><svg class="icon"><use href="#i-export"></use></svg></span>
+              <span class="nav-text">Export</span>
+            </button>
+          </nav>
         </div>
-      </header>
 
-      <main class="workspace-shell">
-        <!-- A. Library / imported CBZ files -->
-        <section id="libraryWorkspace" class="workspace active" data-section="library" aria-label="Library">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Workspace</p>
-              <h1>Library</h1>
-              <p class="section-subtitle">Imported chapters and CBZ archives. Everything stays on this device.</p>
-            </div>
-            <button id="emptyImportBtn" class="btn primary" type="button"><span aria-hidden="true">▣</span> Choose CBZ files</button>
+        <div class="sidebar-spacer"></div>
+
+        <div class="sidebar-note">
+          <span class="sidebar-note-icon"><svg class="icon"><use href="#i-shield"></use></svg></span>
+          <div>
+            <strong>Private by design</strong>
+            <span>Your files never leave this device.</span>
           </div>
+        </div>
 
-          <div class="dropzone" id="libraryDropzone">
-            <div class="drop-icon" aria-hidden="true">⇩</div>
-            <strong>Drag &amp; drop one or more CBZ archives</strong>
-            <span>JPG, JPEG, PNG and WebP pages · processed locally</span>
-          </div>
+        <button id="importBtn" class="btn primary import-btn" type="button" title="Open one or more .cbz / .zip archives">
+          <svg class="icon"><use href="#i-import"></use></svg>
+          <span class="btn-label">Import CBZ</span>
+        </button>
+        <div class="sidebar-foot">Local-first · v1.0</div>
+      </aside>
 
-          <div class="panel">
-            <div class="panel-head">
-              <h2>Imported chapters <span id="chapterCountBadge" class="badge">0</span></h2>
-              <span class="muted">Select a chapter to edit its pages</span>
-            </div>
-            <div id="chapterList" class="chapter-list">
-              <p class="sidebar-empty">Import one or more CBZ archives to begin.</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- B. Page editor -->
-        <section id="editorWorkspace" class="workspace" data-section="editor" aria-label="Page editor">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Workspace</p>
-              <h1>Page editor</h1>
-              <p class="section-subtitle">Navigate, crop and manage individual pages. Originals are not modified until export.</p>
-            </div>
-            <div class="section-actions">
-              <button id="prevBtn" class="btn icon-btn" type="button" title="Previous page (Left arrow)" aria-label="Previous page">←</button>
-              <span id="pageCounter" class="page-counter">No pages</span>
-              <button id="nextBtn" class="btn icon-btn" type="button" title="Next page (Right arrow)" aria-label="Next page">→</button>
-              <button id="cropBtn" class="btn" type="button"><span aria-hidden="true">⌗</span> Crop</button>
-              <button id="deletePageBtn" class="btn" type="button"><span aria-hidden="true">🗑</span> Delete page</button>
-              <button id="deleteSelectedBtn" class="btn" type="button"><span aria-hidden="true">⌧</span> Delete selected</button>
-            </div>
-          </div>
-
-          <div class="editor-layout">
-            <aside class="page-sidebar" aria-label="Page thumbnails">
-              <div class="panel-head">
-                <h2>Pages <span id="pageCountBadge" class="badge">0</span></h2>
+      <div class="app-main">
+        <main class="workspace-shell">
+          <!-- A. Library / imported CBZ files -->
+          <section id="libraryWorkspace" class="workspace active" data-section="library" aria-label="Library">
+            <div class="section-head workspace-head">
+              <div class="section-heading">
+                <p class="eyebrow">Workspace</p>
+                <h1>Library</h1>
+                <p class="section-subtitle">Imported chapters and CBZ archives. Everything stays on this device.</p>
               </div>
-              <div id="thumbs" class="thumbs">
-                <p class="sidebar-empty">Import a CBZ archive to see its pages.</p>
+              <div class="section-actions">
+                <button id="emptyImportBtn" class="btn primary" type="button">
+                  <svg class="icon"><use href="#i-import"></use></svg>
+                  Choose CBZ files
+                </button>
               </div>
-              <div class="sidebar-foot">Ctrl/Shift + click to multi-select</div>
-            </aside>
+            </div>
 
-            <section class="preview" aria-label="Page preview">
-              <div id="emptyState" class="empty-state">
-                <div class="empty-icon" aria-hidden="true">▤</div>
-                <h2>No page selected</h2>
-                <p>Import a chapter, then choose a page to view it here.</p>
-                <p class="empty-note">Everything is processed locally in your browser. Nothing is uploaded.</p>
-              </div>
-
-              <div id="previewWrap" class="preview-wrap hidden">
-                <img id="previewImage" alt="Current page preview" draggable="false" />
-              </div>
-
-              <div id="cropPanel" class="tool-panel hidden">
-                <div class="panel-header">
-                  <h2>Crop page <span id="cropPageLabel"></span></h2>
-                  <span class="panel-hint">Drag the box or its handles, or enter exact pixel values.</span>
+            <div class="workspace-scroll">
+              <div class="dropzone" id="libraryDropzone" role="button" tabindex="0" aria-label="Import CBZ archives">
+                <div class="drop-icon" aria-hidden="true"><svg class="icon"><use href="#i-download-cloud"></use></svg></div>
+                <div class="dropzone-copy">
+                  <strong>Drag &amp; drop one or more CBZ archives</strong>
+                  <span>JPG, JPEG, PNG and WebP pages · processed locally</span>
                 </div>
-                <div id="cropStage" class="crop-stage">
-                  <div id="cropSurface" class="crop-surface">
-                    <canvas id="cropCanvas"></canvas>
-                    <div id="cropOverlay" class="crop-overlay">
-                      <div id="cropSelection" class="crop-selection">
-                        <span class="handle" data-handle="nw"></span>
-                        <span class="handle" data-handle="n"></span>
-                        <span class="handle" data-handle="ne"></span>
-                        <span class="handle" data-handle="e"></span>
-                        <span class="handle" data-handle="se"></span>
-                        <span class="handle" data-handle="s"></span>
-                        <span class="handle" data-handle="sw"></span>
-                        <span class="handle" data-handle="w"></span>
+                <span class="dropzone-badge">CBZ · ZIP</span>
+              </div>
+
+              <div class="panel library-panel">
+                <div class="panel-head">
+                  <h2>
+                    <span class="panel-icon"><svg class="icon"><use href="#i-library"></use></svg></span>
+                    Imported chapters <span id="chapterCountBadge" class="badge">0</span>
+                  </h2>
+                  <span class="panel-kicker">Select a chapter to edit its pages</span>
+                </div>
+                <div id="chapterList" class="chapter-list">
+                  <p class="sidebar-empty">Import one or more CBZ archives to begin.</p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- B. Page editor -->
+          <section id="editorWorkspace" class="workspace" data-section="editor" aria-label="Page editor">
+            <div class="section-head workspace-head">
+              <div class="section-heading">
+                <p class="eyebrow">Workspace</p>
+                <h1>Page editor</h1>
+                <p class="section-subtitle">Navigate, crop and manage individual pages. Originals are not modified until export.</p>
+              </div>
+              <div class="section-actions editor-actions">
+                <div class="pager">
+                  <button id="prevBtn" class="btn icon-btn" type="button" title="Previous page (Left arrow)" aria-label="Previous page">
+                    <svg class="icon"><use href="#i-arrow-left"></use></svg>
+                  </button>
+                  <span id="pageCounter" class="page-counter">No pages</span>
+                  <button id="nextBtn" class="btn icon-btn" type="button" title="Next page (Right arrow)" aria-label="Next page">
+                    <svg class="icon"><use href="#i-arrow-right"></use></svg>
+                  </button>
+                </div>
+                <span class="action-divider" aria-hidden="true"></span>
+                <button id="cropBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-crop"></use></svg>
+                  Crop
+                </button>
+                <button id="deletePageBtn" class="btn danger-ghost" type="button">
+                  <svg class="icon"><use href="#i-trash"></use></svg>
+                  Delete page
+                </button>
+                <button id="deleteSelectedBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-x"></use></svg>
+                  Delete selected
+                </button>
+              </div>
+            </div>
+
+            <div class="editor-layout">
+              <aside class="page-sidebar" aria-label="Page thumbnails">
+                <div class="panel-head page-sidebar-head">
+                  <h2>Pages <span id="pageCountBadge" class="badge">0</span></h2>
+                  <span class="panel-kicker">Thumbnails</span>
+                </div>
+                <div id="thumbs" class="thumbs">
+                  <p class="sidebar-empty">Import a CBZ archive to see its pages.</p>
+                </div>
+                <div class="sidebar-foot">
+                  <span>Ctrl / Shift + click</span>
+                  <span>multi-select</span>
+                </div>
+              </aside>
+
+              <section class="preview" aria-label="Page preview">
+                <div class="preview-chrome">
+                  <span class="preview-chrome-label"><span class="live-dot" aria-hidden="true"></span>Preview</span>
+                  <span id="previewMeta" class="preview-meta">No page selected</span>
+                </div>
+
+                <div id="emptyState" class="empty-state">
+                  <div class="empty-icon" aria-hidden="true"><svg class="icon"><use href="#i-image"></use></svg></div>
+                  <h2>No page selected</h2>
+                  <p>Import a chapter, then choose a page to view it here.</p>
+                  <p class="empty-note">Everything is processed locally in your browser. Nothing is uploaded.</p>
+                </div>
+
+                <div id="previewWrap" class="preview-wrap hidden">
+                  <img id="previewImage" alt="Current page preview" draggable="false" />
+                </div>
+
+                <div id="cropPanel" class="tool-panel hidden">
+                  <div class="panel-header">
+                    <h2>Crop page <span id="cropPageLabel"></span></h2>
+                    <span class="panel-hint">Drag the box or its handles, or enter exact pixel values.</span>
+                  </div>
+                  <div id="cropStage" class="crop-stage">
+                    <div id="cropSurface" class="crop-surface">
+                      <canvas id="cropCanvas"></canvas>
+                      <div id="cropOverlay" class="crop-overlay">
+                        <div id="cropSelection" class="crop-selection">
+                          <span class="handle" data-handle="nw"></span>
+                          <span class="handle" data-handle="n"></span>
+                          <span class="handle" data-handle="ne"></span>
+                          <span class="handle" data-handle="e"></span>
+                          <span class="handle" data-handle="se"></span>
+                          <span class="handle" data-handle="s"></span>
+                          <span class="handle" data-handle="sw"></span>
+                          <span class="handle" data-handle="w"></span>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-                <div class="crop-controls">
-                  <label class="coord-field">X <input id="cropX" type="number" min="0" step="1" /></label>
-                  <label class="coord-field">Y <input id="cropY" type="number" min="0" step="1" /></label>
-                  <label class="coord-field">W <input id="cropW" type="number" min="1" step="1" /></label>
-                  <label class="coord-field">H <input id="cropH" type="number" min="1" step="1" /></label>
-                  <span class="crop-controls-spacer"></span>
-                  <button id="cropResetBtn" class="btn" type="button">Reset</button>
-                  <button id="cropCancelBtn" class="btn" type="button">Cancel</button>
-                  <button id="cropApplyBtn" class="btn primary" type="button">Apply crop</button>
-                </div>
-              </div>
-            </section>
-
-            <aside class="right-sidebar" aria-label="Page inspector">
-              <div class="panel-head"><h2>Page inspector</h2></div>
-              <dl id="pageInfo" class="page-info">
-                <div><dt>Page</dt><dd>No page selected</dd></div>
-              </dl>
-              <p class="hint">Selection and page details update as you edit. This panel scrolls independently.</p>
-            </aside>
-          </div>
-        </section>
-
-        <!-- C. Page stitching -->
-        <section id="stitchWorkspace" class="workspace" data-section="stitching" aria-label="Page stitching">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Workspace</p>
-              <h1>Page stitching</h1>
-              <p class="section-subtitle">Combine multiple pages, or manually join split edges. Originals are unchanged until you save.</p>
-            </div>
-            <div class="section-actions">
-              <button id="combineBtn" class="btn" type="button"><span aria-hidden="true">⇹</span> Two-page combine</button>
-              <button id="joinBtn" class="btn" type="button"><span aria-hidden="true">⤭</span> Join split edges</button>
-              <button id="convertBtn" class="btn" type="button"><span aria-hidden="true">⟳</span> Convert format</button>
-            </div>
-          </div>
-
-          <div class="stitch-modes" role="tablist">
-            <button class="stitch-mode active" data-stitch="multipage" type="button">Multi-page stitching</button>
-            <button class="stitch-mode" data-stitch="combine" type="button">Two-page combine</button>
-            <button class="stitch-mode" data-stitch="join" type="button">Join split edges</button>
-          </div>
-
-          <!-- Multi-page stitching workspace -->
-          <div id="stitchPanel" class="stitch-workspace" data-stitch-panel="multipage">
-            <div class="stitch-layout">
-              <div class="panel stitch-select-panel">
-                <div class="panel-head">
-                  <h2>Selected pages <span id="stitchSelectedBadge" class="badge">0</span></h2>
-                  <div class="panel-head-actions">
-                    <button id="stitchSelectAllBtn" class="btn btn-sm" type="button">Select all</button>
-                    <button id="stitchClearBtn" class="btn btn-sm" type="button">Deselect all</button>
+                  <div class="crop-controls">
+                    <label class="coord-field">X <input id="cropX" type="number" min="0" step="1" /></label>
+                    <label class="coord-field">Y <input id="cropY" type="number" min="0" step="1" /></label>
+                    <label class="coord-field">W <input id="cropW" type="number" min="1" step="1" /></label>
+                    <label class="coord-field">H <input id="cropH" type="number" min="1" step="1" /></label>
+                    <span class="crop-controls-spacer"></span>
+                    <button id="cropResetBtn" class="btn" type="button">Reset</button>
+                    <button id="cropCancelBtn" class="btn" type="button">Cancel</button>
+                    <button id="cropApplyBtn" class="btn primary" type="button">Apply crop</button>
                   </div>
                 </div>
-                <p class="muted">Drag selected pages to reorder, or use ↑ / ↓.</p>
-                <div id="stitchSelectedList" class="stitch-selected-list">
-                  <p class="sidebar-empty">Select 2 or more pages to stitch.</p>
-                </div>
-                <div class="stitch-picker">
-                  <p class="muted">Toggle pages to include them in the stitch.</p>
-                  <div id="stitchPagePicker" class="stitch-page-picker"></div>
-                </div>
-              </div>
+              </section>
 
-              <div class="panel stitch-settings-panel">
-                <h2>Stitch settings</h2>
-                <div class="panel-controls grid-controls">
-                  <label>Direction
-                    <select id="stitchDirection">
-                      <option value="horizontal">Horizontal</option>
-                      <option value="vertical">Vertical</option>
-                    </select>
-                  </label>
-                  <label>Alignment
-                    <select id="stitchAlign">
-                      <option value="start">Start</option>
-                      <option value="center" selected>Center</option>
-                      <option value="end">End</option>
-                    </select>
-                  </label>
-                  <label>Spacing (px) <input id="stitchSpacing" type="number" min="0" max="500" value="0" /></label>
-                  <label>Overlap (px) <input id="stitchOverlap" type="number" min="0" value="0" /></label>
-                  <label>Oversized output
-                    <select id="stitchOutputMode">
-                      <option value="single" selected>One image if it fits safely</option>
-                      <option value="split">Split into multiple pages</option>
-                    </select>
-                  </label>
-                  <label>Output format <select id="stitchFormat"></select></label>
-                  <label class="quality-field hidden" id="stitchQualityField">Quality
-                    <input id="stitchQuality" type="range" min="10" max="100" value="92" />
-                    <span id="stitchQualityValue">92%</span>
-                  </label>
+              <aside class="right-sidebar" aria-label="Page inspector">
+                <div class="panel-head">
+                  <h2>Page inspector</h2>
+                  <span class="panel-kicker">Details</span>
                 </div>
-                <p id="stitchInfo" class="panel-info"></p>
-                <div class="panel-stage stitch-stage"><canvas id="stitchPreview"></canvas></div>
-                <div class="panel-actions">
-                  <button id="stitchResetBtn" class="btn" type="button">Reset order</button>
-                  <span class="crop-controls-spacer"></span>
-                  <button id="stitchCancelBtn" class="btn" type="button">Cancel</button>
-                  <button id="stitchSaveBtn" class="btn primary" type="button">Apply stitching</button>
-                </div>
+                <dl id="pageInfo" class="page-info">
+                  <div><dt>Page</dt><dd>No page selected</dd></div>
+                </dl>
+                <p class="hint">Selection and page details update as you edit. This panel scrolls independently.</p>
+              </aside>
+            </div>
+          </section>
+
+          <!-- C. Page stitching -->
+          <section id="stitchWorkspace" class="workspace" data-section="stitching" aria-label="Page stitching">
+            <div class="section-head workspace-head">
+              <div class="section-heading">
+                <p class="eyebrow">Workspace</p>
+                <h1>Page stitching</h1>
+                <p class="section-subtitle">Combine multiple pages, or manually join split edges. Originals are unchanged until you save.</p>
+              </div>
+              <div class="section-actions">
+                <button id="combineBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-combine"></use></svg>
+                  Two-page combine
+                </button>
+                <button id="joinBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-split"></use></svg>
+                  Join split edges
+                </button>
+                <button id="convertBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-convert"></use></svg>
+                  Convert format
+                </button>
               </div>
             </div>
-          </div>
 
-          <!-- Existing two-page combine, retained and improved -->
-          <div id="combinePanel" class="tool-panel hidden" data-stitch-panel="combine">
-            <div class="panel-header">
-              <h2>Combine two pages</h2>
-              <span class="panel-hint">Originals stay unchanged until you save the result.</span>
+            <div class="stitch-modes" role="tablist" aria-label="Stitch mode">
+              <button class="stitch-mode active" data-stitch="multipage" type="button">
+                <svg class="icon"><use href="#i-layers"></use></svg>
+                Multi-page stitching
+              </button>
+              <button class="stitch-mode" data-stitch="combine" type="button">
+                <svg class="icon"><use href="#i-combine"></use></svg>
+                Two-page combine
+              </button>
+              <button class="stitch-mode" data-stitch="join" type="button">
+                <svg class="icon"><use href="#i-split"></use></svg>
+                Join split edges
+              </button>
             </div>
-            <div class="panel-controls">
-              <label>First page <select id="combinePageA"></select></label>
-              <label>Second page <select id="combinePageB"></select></label>
-              <label>Direction
-                <select id="combineDirection">
-                  <option value="horizontal">Side by side</option>
-                  <option value="vertical">Stacked</option>
-                </select>
-              </label>
-              <label>Order
-                <select id="combineOrder">
-                  <option value="ab">First, then second</option>
-                  <option value="ba">Second, then first</option>
-                </select>
-              </label>
-              <label>Spacing <input id="combineSpacing" type="number" min="0" max="500" value="0" /></label>
-              <label>Alignment
-                <select id="combineAlign">
-                  <option value="start">Start</option>
-                  <option value="center" selected>Center</option>
-                  <option value="end">End</option>
-                </select>
-              </label>
-              <label>Output <select id="combineFormat"></select></label>
-              <label class="quality-field hidden" id="combineQualityField">Quality
-                <input id="combineQuality" type="range" min="10" max="100" value="92" />
-                <span id="combineQualityValue">92%</span>
-              </label>
-            </div>
-            <div class="panel-stage"><canvas id="combinePreview"></canvas></div>
-            <div class="panel-actions">
-              <span id="combineInfo" class="panel-info"></span>
-              <span class="crop-controls-spacer"></span>
-              <button id="combineCancelBtn" class="btn" type="button">Cancel</button>
-              <button id="combineSaveBtn" class="btn primary" type="button">Save as one page</button>
-            </div>
-          </div>
 
-          <!-- Existing join split edges, retained -->
-          <div id="joinPanel" class="tool-panel hidden" data-stitch-panel="join">
-            <div class="panel-header">
-              <h2>Join split edges</h2>
-              <span class="panel-hint">Manual alignment only — missing artwork is not reconstructed.</span>
-            </div>
-            <div class="panel-controls">
-              <label>Left / top page <select id="joinPageA"></select></label>
-              <label>Right / bottom page <select id="joinPageB"></select></label>
-              <label>Direction
-                <select id="joinDirection">
-                  <option value="horizontal">Horizontal</option>
-                  <option value="vertical">Vertical</option>
-                </select>
-              </label>
-              <label>Zoom <input id="joinZoom" type="range" min="25" max="200" value="100" /> <span id="joinZoomValue">100%</span></label>
-              <label>Overlap <input id="joinOverlap" type="number" step="1" value="0" /></label>
-              <label>Offset X <input id="joinOffsetX" type="number" step="1" value="0" /></label>
-              <label>Offset Y <input id="joinOffsetY" type="number" step="1" value="0" /></label>
-              <label>Align cross axis
-                <select id="joinAlign">
-                  <option value="start">Start</option>
-                  <option value="center" selected>Center</option>
-                  <option value="end">End</option>
-                </select>
-              </label>
-              <label>Output <select id="joinFormat"></select></label>
-              <label class="quality-field hidden" id="joinQualityField">Quality
-                <input id="joinQuality" type="range" min="10" max="100" value="92" />
-                <span id="joinQualityValue">92%</span>
-              </label>
-            </div>
-            <div class="panel-stage"><canvas id="joinPreview"></canvas></div>
-            <div class="panel-actions">
-              <span id="joinInfo" class="panel-info"></span>
-              <span class="crop-controls-spacer"></span>
-              <button id="joinResetBtn" class="btn" type="button">Reset alignment</button>
-              <button id="joinCancelBtn" class="btn" type="button">Cancel</button>
-              <button id="joinSaveBtn" class="btn primary" type="button">Save joined image</button>
-            </div>
-          </div>
-        </section>
+            <!-- Multi-page stitching workspace -->
+            <div id="stitchPanel" class="stitch-workspace" data-stitch-panel="multipage">
+              <div class="stitch-layout">
+                <div class="panel stitch-select-panel">
+                  <div class="panel-head">
+                    <h2>
+                      <span class="panel-icon"><svg class="icon"><use href="#i-layers"></use></svg></span>
+                      Selected pages <span id="stitchSelectedBadge" class="badge">0</span>
+                    </h2>
+                    <div class="panel-head-actions">
+                      <button id="stitchSelectAllBtn" class="btn btn-sm" type="button">Select all</button>
+                      <button id="stitchClearBtn" class="btn btn-sm" type="button">Deselect all</button>
+                    </div>
+                  </div>
+                  <p class="muted">Drag selected pages to reorder, or use ↑ / ↓.</p>
+                  <div id="stitchSelectedList" class="stitch-selected-list">
+                    <p class="sidebar-empty">Select 2 or more pages to stitch.</p>
+                  </div>
+                  <div class="stitch-picker">
+                    <div class="stitch-picker-head">
+                      <span>All pages</span>
+                      <span class="muted">Toggle pages to include them</span>
+                    </div>
+                    <div id="stitchPagePicker" class="stitch-page-picker"></div>
+                  </div>
+                </div>
 
-        <!-- D. Batch processing -->
-        <section id="batchWorkspace" class="workspace" data-section="batch" aria-label="Batch processing">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Workspace</p>
-              <h1>Batch processing</h1>
-              <p class="section-subtitle">Process multiple imported chapters sequentially. Errors are reported per chapter.</p>
-            </div>
-            <button id="batchSelectAllBtn" class="btn" type="button">Select all chapters</button>
-          </div>
+                <div class="stitch-right">
+                  <div class="panel stitch-settings-panel">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-sliders"></use></svg></span>
+                        Stitch settings
+                      </h2>
+                      <span class="panel-kicker">Output</span>
+                    </div>
+                    <div class="panel-controls grid-controls">
+                      <label>Direction
+                        <select id="stitchDirection">
+                          <option value="horizontal">Horizontal</option>
+                          <option value="vertical">Vertical</option>
+                        </select>
+                      </label>
+                      <label>Alignment
+                        <select id="stitchAlign">
+                          <option value="start">Start</option>
+                          <option value="center" selected>Center</option>
+                          <option value="end">End</option>
+                        </select>
+                      </label>
+                      <label>Spacing (px) <input id="stitchSpacing" type="number" min="0" max="500" value="0" /></label>
+                      <label>Overlap (px) <input id="stitchOverlap" type="number" min="0" value="0" /></label>
+                      <label class="wide-control">Oversized output
+                        <select id="stitchOutputMode">
+                          <option value="single" selected>One image if it fits safely</option>
+                          <option value="split">Split into multiple pages</option>
+                        </select>
+                      </label>
+                      <label>Output format <select id="stitchFormat"></select></label>
+                      <label class="quality-field hidden" id="stitchQualityField">Quality
+                        <input id="stitchQuality" type="range" min="10" max="100" value="92" />
+                        <span id="stitchQualityValue">92%</span>
+                      </label>
+                    </div>
+                    <p id="stitchInfo" class="panel-info"></p>
+                    <div class="panel-actions">
+                      <button id="stitchResetBtn" class="btn" type="button">
+                        <svg class="icon"><use href="#i-refresh"></use></svg>
+                        Reset order
+                      </button>
+                      <span class="crop-controls-spacer"></span>
+                      <button id="stitchCancelBtn" class="btn" type="button">Cancel</button>
+                      <button id="stitchSaveBtn" class="btn primary" type="button">Apply stitching</button>
+                    </div>
+                  </div>
 
-          <div class="panel">
-            <div class="panel-head">
-              <h2>Batch queue <span id="batchCountBadge" class="badge">0</span></h2>
-              <span class="muted">Applies compression, resizing and format conversion settings from Export</span>
-            </div>
-            <div id="batchList" class="batch-list">
-              <p class="sidebar-empty">Import multiple CBZ archives to populate the batch queue.</p>
-            </div>
-            <div class="panel-actions">
-              <button id="batchExportBtn" class="btn primary" type="button"><span aria-hidden="true">⇩</span> Export batch with export settings</button>
-            </div>
-          </div>
-
-          <div class="panel hidden" id="batchProgressWrap">
-            <div class="panel-head"><h2>Batch progress</h2></div>
-            <div id="batchProgressText">Preparing…</div>
-            <div class="progress-bar"><span id="batchProgressBar"></span></div>
-            <div id="chapterProgress"></div>
-          </div>
-        </section>
-
-        <!-- E. Export settings -->
-        <section id="exportWorkspace" class="workspace" data-section="export" aria-label="Export settings">
-          <div class="section-head">
-            <div>
-              <p class="eyebrow">Workspace</p>
-              <h1>Export</h1>
-              <p class="section-subtitle">Output filename, destination, compression and format. Nothing is uploaded.</p>
-            </div>
-            <button id="exportBtn" class="btn primary" type="button"><span aria-hidden="true">⇩</span> Export CBZ</button>
-          </div>
-
-          <div class="export-grid">
-            <div class="panel">
-              <div class="panel-head"><h2>Output</h2></div>
-              <label class="filename-field" for="filenameInput">
-                Output filename
-                <input id="filenameInput" type="text" spellcheck="false" autocomplete="off" placeholder="chapter.cbz" />
-              </label>
-              <p id="exportHint" class="hint"></p>
-              <label class="field-row">Chapters
-                <select id="exportScope">
-                  <option value="active">This chapter</option>
-                  <option value="all">All edited chapters</option>
-                </select>
-              </label>
-
-              <h3>Destination</h3>
-              <div class="destination-grid">
-                <button id="saveDownloadsBtn" class="btn" type="button">Save to Downloads</button>
-                <button id="saveDocumentsBtn" class="btn" type="button">Save to Documents</button>
-                <button id="saveVideosBtn" class="btn" type="button">Save to Videos</button>
-                <button id="saveDesktopBtn" class="btn" type="button">Save to Desktop</button>
-                <button id="browseFolderBtn" class="btn" type="button">Browse any folder…</button>
+                  <div class="panel stitch-preview-panel">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-frame"></use></svg></span>
+                        Preview
+                      </h2>
+                      <span class="panel-kicker">Scaled to fit</span>
+                    </div>
+                    <div class="panel-stage stitch-stage"><canvas id="stitchPreview"></canvas></div>
+                  </div>
+                </div>
               </div>
-              <button id="chooseFolderBtn" class="btn" type="button">Choose output folder</button>
-              <div id="folderInfo" class="folder-info hidden"></div>
-              <p class="hint">Folders are only accessed after you choose them. Unsupported browsers fall back to a normal download.</p>
             </div>
 
-            <div class="panel">
-              <div class="panel-head"><h2>Compression</h2></div>
-              <div class="quality-modes">
-                <label class="quality-mode"><input type="radio" name="qualityMode" value="lossless" checked /> Lossless <span class="muted">No quality loss; PNG, or reuse originals</span></label>
-                <label class="quality-mode"><input type="radio" name="qualityMode" value="lossy" /> Lossy <span class="muted">Smaller files; slight quality loss</span></label>
+            <!-- Existing two-page combine, retained and improved -->
+            <div id="combinePanel" class="tool-panel hidden" data-stitch-panel="combine">
+              <div class="panel-header">
+                <h2>Combine two pages</h2>
+                <span class="panel-hint">Originals stay unchanged until you save the result.</span>
               </div>
-
-              <label class="field-row">Output format <select id="outputFormat"></select></label>
-              <label class="field-row">Quality
-                <select id="qualityPreset">
-                  <option value="original" selected>Original quality (no recompression)</option>
-                  <option value="high">High quality</option>
-                  <option value="balanced">Balanced</option>
-                  <option value="maximum">Heavy compression</option>
-                  <option value="custom">Custom…</option>
-                </select>
-              </label>
-              <label class="field-row quality-field hidden" id="customQualityField">Custom quality
-                <input id="customQuality" type="range" min="10" max="100" value="78" />
-                <span id="customQualityValue">78%</span>
-              </label>
-              <p id="qualityExplanation" class="hint">Original quality reuses unchanged images without recompression. Higher quality preserves detail; heavy compression makes smaller files with more visible artifacts. PNG is lossless. Quality applies to JPEG, WebP and AVIF output.</p>
-
-              <label class="check-row"><input id="resizeEnabled" type="checkbox" /> Resize images</label>
-              <div id="resizeControls" class="resize-controls hidden">
-                <label class="field-row">Method
-                  <select id="resizeMode">
-                    <option value="percent">By percentage</option>
-                    <option value="dimensions">Maximum dimensions</option>
+              <div class="panel-controls grid-controls">
+                <label>First page <select id="combinePageA"></select></label>
+                <label>Second page <select id="combinePageB"></select></label>
+                <label>Direction
+                  <select id="combineDirection">
+                    <option value="horizontal">Side by side</option>
+                    <option value="vertical">Stacked</option>
                   </select>
                 </label>
-                <label class="field-row" id="resizePercentField">Scale <input id="resizePercent" type="number" min="1" max="100" value="75" /> %</label>
-                <div id="resizeDimensionFields" class="hidden">
-                  <label class="field-row">Max width <input id="resizeMaxW" type="number" min="1" value="1600" /></label>
-                  <label class="field-row">Max height <input id="resizeMaxH" type="number" min="1" value="1600" /></label>
+                <label>Order
+                  <select id="combineOrder">
+                    <option value="ab">First, then second</option>
+                    <option value="ba">Second, then first</option>
+                  </select>
+                </label>
+                <label>Spacing <input id="combineSpacing" type="number" min="0" max="500" value="0" /></label>
+                <label>Alignment
+                  <select id="combineAlign">
+                    <option value="start">Start</option>
+                    <option value="center" selected>Center</option>
+                    <option value="end">End</option>
+                  </select>
+                </label>
+                <label>Output <select id="combineFormat"></select></label>
+                <label class="quality-field hidden" id="combineQualityField">Quality
+                  <input id="combineQuality" type="range" min="10" max="100" value="92" />
+                  <span id="combineQualityValue">92%</span>
+                </label>
+              </div>
+              <div class="panel-stage"><canvas id="combinePreview"></canvas></div>
+              <div class="panel-actions">
+                <span id="combineInfo" class="panel-info"></span>
+                <span class="crop-controls-spacer"></span>
+                <button id="combineCancelBtn" class="btn" type="button">Cancel</button>
+                <button id="combineSaveBtn" class="btn primary" type="button">Save as one page</button>
+              </div>
+            </div>
+
+            <!-- Existing join split edges, retained -->
+            <div id="joinPanel" class="tool-panel hidden" data-stitch-panel="join">
+              <div class="panel-header">
+                <h2>Join split edges</h2>
+                <span class="panel-hint">Manual alignment only — missing artwork is not reconstructed.</span>
+              </div>
+              <div class="panel-controls grid-controls">
+                <label>Left / top page <select id="joinPageA"></select></label>
+                <label>Right / bottom page <select id="joinPageB"></select></label>
+                <label>Direction
+                  <select id="joinDirection">
+                    <option value="horizontal">Horizontal</option>
+                    <option value="vertical">Vertical</option>
+                  </select>
+                </label>
+                <label>Zoom <input id="joinZoom" type="range" min="25" max="200" value="100" /> <span id="joinZoomValue">100%</span></label>
+                <label>Overlap <input id="joinOverlap" type="number" step="1" value="0" /></label>
+                <label>Offset X <input id="joinOffsetX" type="number" step="1" value="0" /></label>
+                <label>Offset Y <input id="joinOffsetY" type="number" step="1" value="0" /></label>
+                <label>Align cross axis
+                  <select id="joinAlign">
+                    <option value="start">Start</option>
+                    <option value="center" selected>Center</option>
+                    <option value="end">End</option>
+                  </select>
+                </label>
+                <label>Output <select id="joinFormat"></select></label>
+                <label class="quality-field hidden" id="joinQualityField">Quality
+                  <input id="joinQuality" type="range" min="10" max="100" value="92" />
+                  <span id="joinQualityValue">92%</span>
+                </label>
+              </div>
+              <div class="panel-stage"><canvas id="joinPreview"></canvas></div>
+              <div class="panel-actions">
+                <span id="joinInfo" class="panel-info"></span>
+                <span class="crop-controls-spacer"></span>
+                <button id="joinResetBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-refresh"></use></svg>
+                  Reset alignment
+                </button>
+                <button id="joinCancelBtn" class="btn" type="button">Cancel</button>
+                <button id="joinSaveBtn" class="btn primary" type="button">Save joined image</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- D. Batch processing -->
+          <section id="batchWorkspace" class="workspace" data-section="batch" aria-label="Batch processing">
+            <div class="section-head workspace-head">
+              <div class="section-heading">
+                <p class="eyebrow">Workspace</p>
+                <h1>Batch processing</h1>
+                <p class="section-subtitle">Process multiple imported chapters sequentially. Errors are reported per chapter.</p>
+              </div>
+              <div class="section-actions">
+                <button id="batchSelectAllBtn" class="btn" type="button">
+                  <svg class="icon"><use href="#i-check"></use></svg>
+                  Select all chapters
+                </button>
+              </div>
+            </div>
+
+            <div class="workspace-scroll">
+              <div class="batch-summary">
+                <div class="stat-card">
+                  <span class="stat-icon"><svg class="icon"><use href="#i-library"></use></svg></span>
+                  <div><span>Chapters</span><strong id="batchStatChapters">0</strong></div>
                 </div>
-                <label class="check-row"><input id="preserveAspect" type="checkbox" checked /> Preserve aspect ratio</label>
+                <div class="stat-card">
+                  <span class="stat-icon"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <div><span>Selected</span><strong id="batchStatSelected">0</strong></div>
+                </div>
+                <div class="stat-card">
+                  <span class="stat-icon"><svg class="icon"><use href="#i-image"></use></svg></span>
+                  <div><span>Total pages</span><strong id="batchStatPages">0</strong></div>
+                </div>
               </div>
-              <p class="hint">Unchanged images are reused as-is unless conversion, compression or resizing is requested.</p>
-            </div>
 
-            <div class="panel">
-              <div class="panel-head"><h2>Compression preview</h2></div>
-              <div class="compression-preview">
-                <figure><img id="compressionOriginal" alt="Original first page" /><figcaption>Original</figcaption></figure>
-                <figure><img id="compressionResult" alt="Compressed preview" /><figcaption>Result preview</figcaption></figure>
+              <div class="panel batch-panel">
+                <div class="panel-head">
+                  <h2>
+                    <span class="panel-icon"><svg class="icon"><use href="#i-batch"></use></svg></span>
+                    Batch queue <span id="batchCountBadge" class="badge">0</span>
+                  </h2>
+                  <span class="panel-kicker">Applies compression, resizing and format settings from Export</span>
+                </div>
+                <div id="batchList" class="batch-list">
+                  <p class="sidebar-empty">Import multiple CBZ archives to populate the batch queue.</p>
+                </div>
+                <div class="panel-actions">
+                  <button id="batchExportBtn" class="btn primary" type="button">
+                    <svg class="icon"><use href="#i-export"></use></svg>
+                    Export batch with export settings
+                  </button>
+                </div>
               </div>
-              <p id="compressionPreviewNote" class="hint">Preview uses the first page; final output depends on all pages.</p>
-            </div>
 
-            <div class="panel size-section">
-              <div class="panel-head"><h2>Archive size</h2></div>
-              <div class="size-grid">
-                <span>Original</span><span id="originalSize">—</span>
-                <span>Sample estimate</span><span id="estimatedSize">—</span>
-                <span>Final exported size</span><span id="finalSize">—</span>
+              <div class="panel hidden" id="batchProgressWrap">
+                <div class="panel-head">
+                  <h2>
+                    <span class="panel-icon"><svg class="icon"><use href="#i-gauge"></use></svg></span>
+                    Batch progress
+                  </h2>
+                  <span class="panel-kicker">Live</span>
+                </div>
+                <div id="batchProgressText">Preparing…</div>
+                <div class="progress-bar"><span id="batchProgressBar"></span></div>
+                <div id="chapterProgress"></div>
               </div>
-              <p class="hint">Estimate is sampled and approximate; it is not a guarantee. Actual final size is shown after processing.</p>
+
+              <div class="batch-guide" aria-label="Batch workflow">
+                <div class="guide-step">
+                  <span class="guide-num">01</span>
+                  <div>
+                    <strong>Select chapters</strong>
+                    <span>Pick one or more archives from the queue.</span>
+                  </div>
+                </div>
+                <div class="guide-step">
+                  <span class="guide-num">02</span>
+                  <div>
+                    <strong>Configure output</strong>
+                    <span>Format, compression and resizing come from Export.</span>
+                  </div>
+                </div>
+                <div class="guide-step">
+                  <span class="guide-num">03</span>
+                  <div>
+                    <strong>Export together</strong>
+                    <span>Every selected chapter is written as a separate CBZ.</span>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
-          <div class="panel-actions export-actions">
-            <button id="downloadBtn" class="btn primary" type="button">Save as new CBZ</button>
-            <button id="overwriteBtn" class="btn" type="button">Overwrite original with confirmation</button>
-            <button id="modalCancelBtn" class="btn ghost" type="button">Close</button>
-          </div>
-
-          <div id="overwriteArea" class="overwrite-area hidden">
-            <p id="overwriteWarning" class="warning"></p>
-            <div class="overwrite-actions">
-              <button id="confirmOverwriteBtn" class="btn danger" type="button">Yes, overwrite</button>
-              <button id="fallbackDownloadBtn" class="btn primary" type="button">Download replacement</button>
-              <button id="cancelOverwriteBtn" class="btn" type="button">Cancel</button>
+          <!-- E. Export settings -->
+          <section id="exportWorkspace" class="workspace" data-section="export" aria-label="Export settings">
+            <div class="section-head workspace-head">
+              <div class="section-heading">
+                <p class="eyebrow">Workspace</p>
+                <h1>Export</h1>
+                <p class="section-subtitle">Output filename, destination, compression and format. Nothing is uploaded.</p>
+              </div>
+              <div class="section-actions">
+                <button id="exportBtn" class="btn primary" type="button">
+                  <svg class="icon"><use href="#i-export"></use></svg>
+                  Export CBZ
+                </button>
+              </div>
             </div>
-          </div>
 
-          <div id="exportProgress" class="export-progress hidden">Building archive…</div>
-        </section>
-      </main>
+            <div class="workspace-scroll">
+              <div class="export-grid">
+                <div class="panel">
+                  <div class="panel-head">
+                    <h2>
+                      <span class="panel-icon"><svg class="icon"><use href="#i-file"></use></svg></span>
+                      Output
+                    </h2>
+                    <span class="panel-kicker">Destination</span>
+                  </div>
+                  <label class="filename-field" for="filenameInput">
+                    Output filename
+                    <input id="filenameInput" type="text" spellcheck="false" autocomplete="off" placeholder="chapter.cbz" />
+                  </label>
+                  <p id="exportHint" class="hint"></p>
+                  <label class="field-row">Chapters
+                    <select id="exportScope">
+                      <option value="active">This chapter</option>
+                      <option value="all">All edited chapters</option>
+                    </select>
+                  </label>
 
-      <footer class="statusbar">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="statusText">Ready</span>
-        <span class="statusbar-spacer"></span>
-        <span class="status-local">Local only · no uploads</span>
-      </footer>
+                  <h3>Destination</h3>
+                  <div class="destination-grid">
+                    <button id="saveDownloadsBtn" class="btn" type="button">
+                      <svg class="icon"><use href="#i-download-cloud"></use></svg>
+                      Save to Downloads
+                    </button>
+                    <button id="saveDocumentsBtn" class="btn" type="button">
+                      <svg class="icon"><use href="#i-file"></use></svg>
+                      Save to Documents
+                    </button>
+                    <button id="saveVideosBtn" class="btn" type="button">
+                      <svg class="icon"><use href="#i-image"></use></svg>
+                      Save to Videos
+                    </button>
+                    <button id="saveDesktopBtn" class="btn" type="button">
+                      <svg class="icon"><use href="#i-frame"></use></svg>
+                      Save to Desktop
+                    </button>
+                    <button id="browseFolderBtn" class="btn" type="button">
+                      <svg class="icon"><use href="#i-folder"></use></svg>
+                      Browse any folder…
+                    </button>
+                  </div>
+                  <button id="chooseFolderBtn" class="btn" type="button">
+                    <svg class="icon"><use href="#i-folder"></use></svg>
+                    Choose output folder
+                  </button>
+                  <div id="folderInfo" class="folder-info hidden"></div>
+                  <p class="hint">Folders are only accessed after you choose them. Unsupported browsers fall back to a normal download.</p>
+                </div>
+
+                <div class="panel">
+                  <div class="panel-head">
+                    <h2>
+                      <span class="panel-icon"><svg class="icon"><use href="#i-sliders"></use></svg></span>
+                      Compression
+                    </h2>
+                    <span class="panel-kicker">Quality &amp; size</span>
+                  </div>
+                  <div class="quality-modes">
+                    <label class="quality-mode">
+                      <input type="radio" name="qualityMode" value="lossless" checked />
+                      <span>Lossless <span class="muted">No quality loss; PNG, or reuse originals</span></span>
+                    </label>
+                    <label class="quality-mode">
+                      <input type="radio" name="qualityMode" value="lossy" />
+                      <span>Lossy <span class="muted">Smaller files; slight quality loss</span></span>
+                    </label>
+                  </div>
+
+                  <label class="field-row">Output format <select id="outputFormat"></select></label>
+                  <label class="field-row">Quality
+                    <select id="qualityPreset">
+                      <option value="original" selected>Original quality (no recompression)</option>
+                      <option value="high">High quality</option>
+                      <option value="balanced">Balanced</option>
+                      <option value="maximum">Heavy compression</option>
+                      <option value="custom">Custom…</option>
+                    </select>
+                  </label>
+                  <label class="field-row quality-field hidden" id="customQualityField">Custom quality
+                    <input id="customQuality" type="range" min="10" max="100" value="78" />
+                    <span id="customQualityValue">78%</span>
+                  </label>
+                  <p id="qualityExplanation" class="hint">Original quality reuses unchanged images without recompression. Higher quality preserves detail; heavy compression makes smaller files with more visible artifacts. PNG is lossless. Quality applies to JPEG, WebP and AVIF output.</p>
+
+                  <label class="check-row"><input id="resizeEnabled" type="checkbox" /> Resize images</label>
+                  <div id="resizeControls" class="resize-controls hidden">
+                    <label class="field-row">Method
+                      <select id="resizeMode">
+                        <option value="percent">By percentage</option>
+                        <option value="dimensions">Maximum dimensions</option>
+                      </select>
+                    </label>
+                    <label class="field-row" id="resizePercentField">Scale <input id="resizePercent" type="number" min="1" max="100" value="75" /> %</label>
+                    <div id="resizeDimensionFields" class="hidden">
+                      <label class="field-row">Max width <input id="resizeMaxW" type="number" min="1" value="1600" /></label>
+                      <label class="field-row">Max height <input id="resizeMaxH" type="number" min="1" value="1600" /></label>
+                    </div>
+                    <label class="check-row"><input id="preserveAspect" type="checkbox" checked /> Preserve aspect ratio</label>
+                  </div>
+                  <p class="hint">Unchanged images are reused as-is unless conversion, compression or resizing is requested.</p>
+                </div>
+
+                <div class="panel">
+                  <div class="panel-head">
+                    <h2>
+                      <span class="panel-icon"><svg class="icon"><use href="#i-image"></use></svg></span>
+                      Compression preview
+                    </h2>
+                    <span class="panel-kicker">First page sample</span>
+                  </div>
+                  <div class="compression-preview">
+                    <figure><img id="compressionOriginal" alt="Original first page" /><figcaption>Original</figcaption></figure>
+                    <figure><img id="compressionResult" alt="Compressed preview" /><figcaption>Result preview</figcaption></figure>
+                  </div>
+                  <p id="compressionPreviewNote" class="hint">Preview uses the first page; final output depends on all pages.</p>
+                </div>
+
+                <div class="panel size-section">
+                  <div class="panel-head">
+                    <h2>
+                      <span class="panel-icon"><svg class="icon"><use href="#i-gauge"></use></svg></span>
+                      Archive size
+                    </h2>
+                    <span class="panel-kicker">Estimate</span>
+                  </div>
+                  <div class="size-grid">
+                    <span>Original</span><span id="originalSize">—</span>
+                    <span>Sample estimate</span><span id="estimatedSize">—</span>
+                    <span>Final exported size</span><span id="finalSize">—</span>
+                  </div>
+                  <p class="hint">Estimate is sampled and approximate; it is not a guarantee. Actual final size is shown after processing.</p>
+                </div>
+              </div>
+
+              <div class="panel-actions export-actions">
+                <button id="downloadBtn" class="btn primary" type="button">
+                  <svg class="icon"><use href="#i-export"></use></svg>
+                  Save as new CBZ
+                </button>
+                <button id="overwriteBtn" class="btn" type="button">Overwrite original with confirmation</button>
+                <span class="crop-controls-spacer"></span>
+                <button id="modalCancelBtn" class="btn ghost" type="button">Back to library</button>
+              </div>
+
+              <div id="overwriteArea" class="overwrite-area hidden">
+                <p id="overwriteWarning" class="warning"></p>
+                <div class="overwrite-actions">
+                  <button id="confirmOverwriteBtn" class="btn danger" type="button">Yes, overwrite</button>
+                  <button id="fallbackDownloadBtn" class="btn primary" type="button">Download replacement</button>
+                  <button id="cancelOverwriteBtn" class="btn" type="button">Cancel</button>
+                </div>
+              </div>
+
+              <div id="exportProgress" class="export-progress hidden">Building archive…</div>
+            </div>
+          </section>
+        </main>
+
+        <footer class="statusbar">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText" aria-live="polite">Ready</span>
+          <span class="statusbar-spacer"></span>
+          <span class="status-hint">← → pages · Del remove</span>
+          <span class="status-local">Local only · no uploads</span>
+        </footer>
+      </div>
     </div>
 
     <!-- Keep modal id for compatibility; used as an accessible overwrite dialog -->
@@ -477,7 +857,9 @@
       <div class="modal-card">
         <div class="modal-head">
           <h2 id="modalTitle">Export CBZ</h2>
-          <button id="modalCloseBtn" class="btn icon-btn" type="button" aria-label="Close dialog">✕</button>
+          <button id="modalCloseBtn" class="btn icon-btn ghost" type="button" aria-label="Close dialog">
+            <svg class="icon"><use href="#i-x"></use></svg>
+          </button>
         </div>
         <div class="modal-body">
           <p class="hint">Open the Export workspace to configure output. This dialog is retained for overwrite confirmation.</p>
@@ -489,7 +871,9 @@
       <div class="modal-card">
         <div class="modal-head">
           <h2 id="convertModalTitle">Convert image format</h2>
-          <button id="convertCloseBtn" class="btn icon-btn" type="button" aria-label="Close dialog">✕</button>
+          <button id="convertCloseBtn" class="btn icon-btn ghost" type="button" aria-label="Close dialog">
+            <svg class="icon"><use href="#i-x"></use></svg>
+          </button>
         </div>
         <div class="modal-body">
           <label class="field-row">Output format <select id="convertFormat"></select></label>
@@ -510,7 +894,7 @@
 
     <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
       <div class="drop-card">
-        <div class="drop-icon" aria-hidden="true">⇩</div>
+        <div class="drop-icon" aria-hidden="true"><svg class="icon"><use href="#i-download-cloud"></use></svg></div>
         <strong>Drop one or more CBZ archives here</strong>
         <span>JPG, PNG and WebP pages · processed locally</span>
       </div>

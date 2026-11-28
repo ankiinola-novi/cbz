@@ -28,6 +28,7 @@ const els = {
   emptyState: $("emptyState"),
   previewWrap: $("previewWrap"),
   previewImage: $("previewImage"),
+  previewMeta: $("previewMeta"),
   dropOverlay: $("dropOverlay"),
   toasts: $("toasts"),
   statusText: $("statusText"),
@@ -563,28 +564,77 @@ function renderChapterList() {
       item.className = "chapter-item";
       if (chapter === state) item.classList.add("active");
       if (chapter.error) item.classList.add("error");
+      item.tabIndex = 0;
+      item.setAttribute("role", "button");
+      item.setAttribute("aria-label", `Open ${chapter.name}`);
+
+      const cover = document.createElement("div");
+      cover.className = "chapter-cover";
+      cover.setAttribute("aria-hidden", "true");
+
+      const coverMark = document.createElement("span");
+      coverMark.className = "chapter-cover-mark";
+      coverMark.textContent = "CBZ";
+
+      const coverPages = document.createElement("span");
+      coverPages.className = "chapter-cover-pages";
+      coverPages.textContent = chapter.error ? "Error" : `${chapter.pages.length}p`;
+
+      const coverPage = chapter.pages[0];
+      if (coverPage && coverPage.blob) {
+        if (!coverPage.url) coverPage.url = makeUrl(coverPage.blob);
+        const coverImg = document.createElement("img");
+        coverImg.src = coverPage.url;
+        coverImg.alt = "";
+        coverImg.loading = "lazy";
+        coverImg.decoding = "async";
+        coverImg.draggable = false;
+        cover.classList.add("has-cover");
+        cover.append(coverImg);
+      }
+
+      cover.append(coverMark, coverPages);
+
+      const body = document.createElement("div");
+      body.className = "chapter-body";
 
       const name = document.createElement("span");
       name.className = "chapter-name";
       name.textContent = chapter.name;
       name.title = chapter.name;
 
+      const editedPages = chapter.pages.filter((page) => page.edited).length;
       const meta = document.createElement("span");
       meta.className = "chapter-meta";
-      meta.textContent = chapter.error ? "error" : `${chapter.pages.length}p`;
+      meta.textContent = chapter.error
+        ? "Import failed"
+        : `${chapter.pages.length} page${chapter.pages.length === 1 ? "" : "s"} · ${
+            chapter.file ? formatBytes(chapter.file.size) : "—"
+          }${editedPages ? ` · ${editedPages} edited` : ""}`;
+      if (chapter.error) meta.title = chapter.error;
+
+      body.append(name, meta);
 
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "chapter-remove";
       remove.title = "Remove chapter from queue";
+      remove.setAttribute("aria-label", `Remove ${chapter.name}`);
       remove.textContent = "×";
       remove.addEventListener("click", (event) => {
         event.stopPropagation();
         removeChapter(chapter);
       });
 
-      item.append(name, meta, remove);
+      item.append(cover, body, remove);
       item.addEventListener("click", () => activateChapter(chapter));
+      item.addEventListener("keydown", (event) => {
+        if (event.target !== item) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          activateChapter(chapter);
+        }
+      });
       fragment.appendChild(item);
     });
   }
@@ -624,6 +674,7 @@ function renderThumbnails() {
       img.src = page.url;
       img.alt = `Page ${index + 1}`;
       img.loading = "lazy";
+      img.decoding = "async";
       img.draggable = false;
 
       const num = document.createElement("span");
@@ -634,6 +685,8 @@ function renderThumbnails() {
       check.className = "thumb-check";
       check.textContent = "✓";
 
+      item.setAttribute("aria-pressed", index === state.current ? "true" : "false");
+      item.setAttribute("aria-label", `Page ${index + 1}${page.edited ? ", edited" : ""}`);
       item.append(img, num, check);
       item.addEventListener("click", (event) => onThumbClick(event, index));
       fragment.appendChild(item);
@@ -641,6 +694,14 @@ function renderThumbnails() {
   }
 
   els.thumbs.replaceChildren(fragment);
+
+  // Keep the current page visible while navigating through a long chapter.
+  requestAnimationFrame(() => {
+    const active = els.thumbs.querySelector(".thumb.active");
+    if (active && typeof active.scrollIntoView === "function") {
+      active.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  });
 }
 
 function onThumbClick(event, index) {
@@ -684,6 +745,11 @@ function updateMeta() {
   const total = state.pages.length;
   els.pageCountBadge.textContent = String(total);
   els.pageCounter.textContent = total ? `${state.current + 1} / ${total}` : "No pages";
+  if (els.previewMeta) {
+    const page = state.current >= 0 ? state.pages[state.current] : null;
+    els.previewMeta.textContent = page ? page.name : "No page selected";
+    els.previewMeta.title = page ? page.name : "";
+  }
   updatePageInfo();
 }
 
@@ -3184,6 +3250,16 @@ async function applySplitStitch(layout, images, indices, format, quality, stem) 
 function renderBatch() {
   if (!els.batchList) return;
   els.batchCountBadge.textContent = String(chapters.length);
+
+  const selectedCount = chapters.filter((chapter) => window.batchSelected.has(chapter.id)).length;
+  const totalPages = chapters.reduce((sum, chapter) => sum + chapter.pages.length, 0);
+  const statChapters = $("batchStatChapters");
+  const statSelected = $("batchStatSelected");
+  const statPages = $("batchStatPages");
+  if (statChapters) statChapters.textContent = String(chapters.length);
+  if (statSelected) statSelected.textContent = String(selectedCount);
+  if (statPages) statPages.textContent = String(totalPages);
+
   const fragment = document.createDocumentFragment();
 
   if (!chapters.length) {
@@ -3213,7 +3289,27 @@ function renderBatch() {
       meta.className = "chapter-meta";
       meta.textContent = `${chapter.pages.length} pages`;
 
-      row.append(checkbox, name, meta);
+      const body = document.createElement("span");
+      body.className = "batch-body";
+      body.append(name, meta);
+
+      const cover = document.createElement("span");
+      cover.className = "batch-cover";
+      const coverPage = chapter.pages[0];
+      if (coverPage && coverPage.blob) {
+        if (!coverPage.url) coverPage.url = makeUrl(coverPage.blob);
+        const img = document.createElement("img");
+        img.src = coverPage.url;
+        img.alt = "";
+        img.loading = "lazy";
+        img.decoding = "async";
+        img.draggable = false;
+        cover.append(img);
+      } else {
+        cover.textContent = "CBZ";
+      }
+
+      row.append(checkbox, cover, body);
       fragment.appendChild(row);
     });
   }
@@ -3431,6 +3527,19 @@ function setupRedesign() {
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.addEventListener("click", () => setWorkspace(button.dataset.workspace));
   });
+
+  // Make the library dropzone a keyboard-friendly import target too.
+  const libraryDropzone = $("libraryDropzone");
+  if (libraryDropzone) {
+    const openImporter = () => pickFile();
+    libraryDropzone.addEventListener("click", openImporter);
+    libraryDropzone.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openImporter();
+      }
+    });
+  }
 
   document.querySelectorAll(".stitch-mode").forEach((button) => {
     button.addEventListener("click", () => setStitchMode(button.dataset.stitch));
