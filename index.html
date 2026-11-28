@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>CBZ Editor</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">CBZ</span>
+          <span class="brand-name">CBZ Editor</span>
+        </div>
+
+        <div class="toolbar" role="toolbar" aria-label="Editor tools">
+          <button id="importBtn" class="btn" type="button" title="Open a .cbz / .zip archive">
+            <span aria-hidden="true">&#128193;</span> Import
+          </button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
+          <button id="prevBtn" class="btn icon-btn" type="button" title="Previous page (Left arrow)" aria-label="Previous page">
+            &#8592;
+          </button>
+          <span id="pageCounter" class="page-counter">No pages</span>
+          <button id="nextBtn" class="btn icon-btn" type="button" title="Next page (Right arrow)" aria-label="Next page">
+            &#8594;
+          </button>
+          <span class="toolbar-divider" aria-hidden="true"></span>
+          <button id="cropBtn" class="btn" type="button" title="Crop the current page">Crop</button>
+          <button id="deletePageBtn" class="btn" type="button" title="Delete the current page (Delete key)">Delete page</button>
+          <button id="deleteSelectedBtn" class="btn" type="button" title="Delete all selected pages">Delete selected</button>
+          <span class="toolbar-spacer"></span>
+          <button id="exportBtn" class="btn primary" type="button" title="Export edited pages">Export CBZ</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar" aria-label="Page thumbnails">
+          <div class="sidebar-head">
+            <h2>Pages</h2>
+            <span id="pageCountBadge" class="badge">0</span>
+          </div>
+          <div id="thumbs" class="thumbs">
+            <p class="sidebar-empty">Import a CBZ archive to see its pages.</p>
+          </div>
+          <div class="sidebar-foot">Tip: Ctrl/Shift + click to multi-select</div>
+        </aside>
+
+        <section class="preview" aria-label="Page preview">
+          <div id="emptyState" class="empty-state">
+            <div class="empty-icon" aria-hidden="true">&#128218;</div>
+            <h2>No archive open</h2>
+            <p>Drag and drop a <strong>.cbz</strong> file here, or use the Import button.</p>
+            <button id="emptyImportBtn" class="btn primary" type="button">Choose a CBZ file</button>
+            <p class="empty-note">Everything is processed locally in your browser. Nothing is uploaded.</p>
+          </div>
+
+          <div id="previewWrap" class="preview-wrap hidden">
+            <img id="previewImage" alt="Current page preview" draggable="false" />
+          </div>
+
+          <div id="cropPanel" class="crop-panel hidden">
+            <div class="crop-header">
+              <h2>Crop page <span id="cropPageLabel"></span></h2>
+              <span class="crop-hint">Drag the box or its handles, or enter exact pixel values.</span>
+            </div>
+            <div id="cropStage" class="crop-stage">
+              <div id="cropSurface" class="crop-surface">
+                <canvas id="cropCanvas"></canvas>
+                <div id="cropOverlay" class="crop-overlay">
+                  <div id="cropSelection" class="crop-selection">
+                    <span class="handle" data-handle="nw"></span>
+                    <span class="handle" data-handle="n"></span>
+                    <span class="handle" data-handle="ne"></span>
+                    <span class="handle" data-handle="e"></span>
+                    <span class="handle" data-handle="se"></span>
+                    <span class="handle" data-handle="s"></span>
+                    <span class="handle" data-handle="sw"></span>
+                    <span class="handle" data-handle="w"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="crop-controls">
+              <label class="coord-field">X <input id="cropX" type="number" min="0" step="1" /></label>
+              <label class="coord-field">Y <input id="cropY" type="number" min="0" step="1" /></label>
+              <label class="coord-field">W <input id="cropW" type="number" min="1" step="1" /></label>
+              <label class="coord-field">H <input id="cropH" type="number" min="1" step="1" /></label>
+              <span class="crop-controls-spacer"></span>
+              <button id="cropResetBtn" class="btn" type="button">Reset</button>
+              <button id="cropCancelBtn" class="btn" type="button">Cancel</button>
+              <button id="cropApplyBtn" class="btn primary" type="button">Apply crop</button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="statusbar">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="statusText">Ready</span>
+        <span class="statusbar-spacer"></span>
+        <span class="status-local">Local only &middot; no uploads</span>
+      </footer>
+    </div>
+
+    <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+      <div class="drop-card">
+        <div class="drop-icon" aria-hidden="true">&#8681;</div>
+        <strong>Drop your CBZ archive here</strong>
+        <span>JPG, PNG and WebP pages &middot; processed locally</span>
+      </div>
+    </div>
+
+    <div id="toasts" class="toasts" aria-live="polite"></div>
+
+    <input id="fileInput" type="file" accept=".cbz,.zip,application/zip" hidden />
+
+    <div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="modalTitle">Export CBZ</h2>
+          <button id="modalCloseBtn" class="btn icon-btn" type="button" aria-label="Close dialog">&#10005;</button>
+        </div>
+        <div class="modal-body">
+          <label class="filename-field" for="filenameInput">
+            Output filename
+            <input id="filenameInput" type="text" spellcheck="false" autocomplete="off" />
+          </label>
+          <p id="exportHint" class="hint"></p>
+
+          <div id="overwriteArea" class="overwrite-area hidden">
+            <p id="overwriteWarning" class="warning"></p>
+            <div class="overwrite-actions">
+              <button id="confirmOverwriteBtn" class="btn danger" type="button">Yes, overwrite</button>
+              <button id="fallbackDownloadBtn" class="btn primary" type="button">Download replacement</button>
+              <button id="cancelOverwriteBtn" class="btn" type="button">Cancel</button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="downloadBtn" class="btn primary" type="button">Save as new CBZ</button>
+          <button id="overwriteBtn" class="btn" type="button">Overwrite original</button>
+          <button id="modalCancelBtn" class="btn ghost" type="button">Close</button>
+        </div>
+        <div id="exportProgress" class="export-progress hidden">Building archive&hellip;</div>
+      </div>
+    </div>
+
+    <script src="jszip.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
