@@ -1521,6 +1521,34 @@ function triggerDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+const WELL_KNOWN_DIRECTORIES = new Set([
+  "desktop",
+  "documents",
+  "downloads",
+  "music",
+  "pictures",
+  "videos",
+]);
+
+// Only a well-known directory name or a directory handle obtained earlier is
+// a valid `startIn` value. Anything else — most importantly a DOM click event
+// accidentally forwarded by a listener — is discarded so the picker is opened
+// with no options at all.
+function normalizeStartIn(startIn) {
+  if (typeof startIn === "string" && WELL_KNOWN_DIRECTORIES.has(startIn)) {
+    return startIn;
+  }
+  if (
+    startIn &&
+    typeof startIn === "object" &&
+    startIn.kind === "directory" &&
+    typeof startIn.name === "string"
+  ) {
+    return startIn;
+  }
+  return null;
+}
+
 async function chooseFolder(startIn) {
   if (typeof window.showDirectoryPicker !== "function") {
     showError(
@@ -1530,7 +1558,8 @@ async function chooseFolder(startIn) {
     return false;
   }
   try {
-    directoryHandle = await window.showDirectoryPicker(startIn ? { startIn } : {});
+    const options = normalizeStartIn(startIn);
+    directoryHandle = await window.showDirectoryPicker(options ? { startIn: options } : {});
     let permission = "granted";
     if (typeof directoryHandle.queryPermission === "function") {
       permission = await directoryHandle.queryPermission({ mode: "readwrite" });
@@ -2497,7 +2526,8 @@ function init() {
   els.locateOriginalsBtn.addEventListener("click", locateMissingHandles);
   els.retryFailedBtn.addEventListener("click", retryFailedChapters);
   els.closeSummaryBtn.addEventListener("click", hideBatchSummary);
-  els.chooseFolderBtn.addEventListener("click", chooseFolder);
+  // Explicit callback: the click event must never become the `startIn` argument.
+  els.chooseFolderBtn.addEventListener("click", () => chooseFolder());
   els.fallbackDownloadBtn.addEventListener("click", () => {
     els.filenameInput.value = state.file ? state.file.name : "edited.cbz";
     doDownload();
