@@ -32,6 +32,9 @@ const els = {
   dropOverlay: $("dropOverlay"),
   toasts: $("toasts"),
   statusText: $("statusText"),
+  appSidebar: $("appSidebar"),
+  sidebarToggle: $("sidebarToggle"),
+  sidebarBackdrop: $("sidebarBackdrop"),
   statusBar: document.querySelector(".statusbar"),
 
   cropPanel: $("cropPanel"),
@@ -93,15 +96,15 @@ const els = {
   resizeMaxW: $("resizeMaxW"),
   resizeMaxH: $("resizeMaxH"),
   preserveAspect: $("preserveAspect"),
+  stripMetadata: $("stripMetadata"),
+  chapterProgress: $("chapterProgress"),
+  exportProgressPanel: $("exportProgressPanel"),
+  exportProgressBar: $("exportProgressBar"),
   originalSize: $("originalSize"),
   estimatedSize: $("estimatedSize"),
   finalSize: $("finalSize"),
   chooseFolderBtn: $("chooseFolderBtn"),
   folderInfo: $("folderInfo"),
-  batchProgressWrap: $("batchProgressWrap"),
-  batchProgressText: $("batchProgressText"),
-  batchProgressBar: $("batchProgressBar"),
-  chapterProgress: $("chapterProgress"),
 };
 
 /* ------------------------------------------------------------------ *
@@ -118,24 +121,24 @@ const MIME_BY_EXT = {
 };
 
 const FORMATS = [
-  { value: "original", label: "Original format", mime: null, ext: "" },
+  { value: "original", label: "Keep Original Format", mime: null, ext: "" },
   { value: "jpeg", label: "JPEG", mime: "image/jpeg", ext: ".jpg" },
   { value: "png", label: "PNG", mime: "image/png", ext: ".png" },
   { value: "webp", label: "WebP", mime: "image/webp", ext: ".webp" },
-  { value: "avif", label: "AVIF", mime: "image/avif", ext: ".avif" },
 ];
 const QUALITY_PRESETS = {
-  original: null,
+  original: null, // no quality for original format
   high: 0.92,
   balanced: 0.78,
   maximum: 0.6,
+  smaller: 0.4, // Smaller File Size
   custom: null, // read from the slider
 };
 
 const MIN_CROP_PX = 24;
 const objectUrls = new Set();
 const chapters = [];
-const formatSupport = { original: true, jpeg: true, png: true, webp: true, avif: false };
+const formatSupport = { original: true, jpeg: true, png: true, webp: true };
 
 let nextId = 1;
 let exporting = false;
@@ -148,6 +151,7 @@ function makeChapter(file, handle) {
     file: file || null, // File/Blob of the imported archive
     handle: handle || null, // FileSystemFileHandle, when available
     name: file ? file.name : "",
+    originalName: file ? file.name : "", // separate original filename, preserved per document
     pages: [], // { id, name, blob, url, edited }
     current: -1,
     selected: new Set(),
@@ -1259,11 +1263,26 @@ async function processPage(page, settings, usedNames) {
     ctx.drawImage(image, 0, 0, width, height);
 
     const quality = settings.quality === null ? 0.92 : settings.quality;
-    const blob = await canvasToBlob(
-      canvas,
-      mime,
-      isLossyMime(mime) ? clamp(quality, 0.1, 1) : undefined
-    );
+    // Use the mime from settings or fall back to mimeForName; stripMetadata
+    // only applies to lossy formats (JPEG, WebP).
+    const mime = settings.mime || mimeForName(page.name);
+
+    // Strip metadata: re-encode via a fresh canvas to discard EXIF/IPTC metadata
+    // if the user requested it and the format is lossy.
+    let blob;
+    if (settings.stripMetadata && isLossyMime(mime)) {
+      // Create a new canvas and re-draw to strip metadata (new canvas has no EXIF)
+      const stripCanvas = document.createElement("canvas");
+      stripCanvas.width = width;
+      stripCanvas.height = height;
+      const stripCtx = stripCanvas.getContext("2d");
+      stripCtx.imageSmoothingEnabled = true;
+      stripCtx.imageSmoothingQuality = "high";
+      stripCtx.drawImage(canvas, 0, 0, width, height);
+      blob = await canvasToBlob(stripCanvas, mime, isLossyMime(mime) ? clamp(quality, 0.1, 1) : undefined);
+    } else {
+      blob = await canvasToBlob(canvas, mime, isLossyMime(mime) ? clamp(quality, 0.1, 1) : undefined);
+    }
     return { name: processedName(page, settings, usedNames), blob };
   } finally {
     disposeImage(image);
@@ -1299,6 +1318,7 @@ function readExportSettings() {
     maxW: maxW > 0 ? maxW : 1600,
     maxH: maxH > 0 ? maxH : 1600,
     preserveAspect: els.preserveAspect.checked,
+    stripMetadata: els.stripMetadata.checked,
   };
 }
 
@@ -1354,22 +1374,25 @@ async function estimateExportSize(chapter, settings) {
 let estimateToken = 0;
 
 function getExportChapters() {
-  const selected =
-    window.batchSelected && window.batchSelected.size
-      ? chapters.filter((chapter) => window.batchSelected.has(chapter.id))
-      : null;
-  if (els.exportScope.value === "all") return selected || chapters.slice();
-  if (document.body.dataset.workspace === "batch" && selected) return selected;
+  // The multi-chapter export is driven only by the Export scope selector.
+  // Each entry keeps its own original filename (see chapterOutputName).
+  if (els.exportScope.value === "all") {
+    return chapters.filter((chapter) => chapter.pages.length > 0);
+  }
   return [state];
 }
 
 function resetProgress() {
-  els.batchProgressWrap.classList.add("hidden");
-  els.batchProgressBar.style.width = "0%";
+  if (els.exportProgressPanel) els.exportProgressPanel.classList.add("hidden");
+  if (els.exportProgressBar) els.exportProgressBar.style.width = "0%";
+  if (!els.chapterProgress) return;
   els.chapterProgress.replaceChildren();
 }
 
 function startBatchProgress(list) {
+  if (els.exportProgressPanel) els.exportProgressPanel.classList.remove("hidden");
+  if (els.exportProgressBar) els.exportProgressBar.style.width = "0%";
+  if (!els.chapterProgress) return;
   els.chapterProgress.replaceChildren();
   for (const chapter of list) {
     const row = document.createElement("div");
@@ -1382,8 +1405,6 @@ function startBatchProgress(list) {
     row.append(name, status);
     els.chapterProgress.appendChild(row);
   }
-  els.batchProgressWrap.classList.remove("hidden");
-  els.batchProgressBar.style.width = "0%";
 }
 
 function setChapterProgress(chapter, text, kind = "") {
@@ -1439,7 +1460,7 @@ function openExportModal() {
     showError("Import a chapter before exporting.");
     return;
   }
-  els.filenameInput.value = state.outputBase + "-edited.cbz";
+  els.filenameInput.value = state.originalName || state.name || state.outputBase + ".cbz";
   els.exportScope.value = "active";
   els.customQualityField.classList.toggle("hidden", els.qualityPreset.value !== "custom");
   els.resizeControls.classList.toggle("hidden", !els.resizeEnabled.checked);
@@ -1450,7 +1471,10 @@ function openExportModal() {
   resetProgress();
   updateExportHint();
   if (typeof setWorkspace === "function") setWorkspace("export");
+  // Ensure compression preview images have src set so the comparison viewer works
   if (typeof updateCompressionPreview === "function") updateCompressionPreview();
+  // Run preview update now (with zero timeout to let UI settle) so click targets have src
+  setTimeout(() => { if (typeof updateCompressionPreviewNow === "function") updateCompressionPreviewNow(); }, 0);
   els.filenameInput.focus();
   els.filenameInput.select();
 }
@@ -1543,6 +1567,29 @@ function setExportBusy(busy) {
   updateButtons();
 }
 
+/* Per-chapter export name: retain THIS document's original filename (no concatenation). */
+function chapterOutputName(chapter) {
+  const original =
+    (chapter && (chapter.originalName || chapter.name)) ||
+    (chapter && chapter.outputBase ? chapter.outputBase + ".cbz" : "") ||
+    "chapter.cbz";
+  return sanitizeFilename(original, "chapter.cbz");
+}
+
+/* Prevent accidental overwriting when duplicate filenames occur. */
+function dedupeOutputName(name, used) {
+  const key = name.toLowerCase();
+  if (!used.has(key)) { used.add(key); return name; }
+  const dot = name.lastIndexOf(".");
+  const stem = dot > 0 ? name.slice(0, dot) : name;
+  const ext = dot > 0 ? name.slice(dot) : ".cbz";
+  let n = 2;
+  let candidate;
+  do { candidate = `${stem}_${n++}${ext}`; } while (used.has(candidate.toLowerCase()));
+  used.add(candidate.toLowerCase());
+  return candidate;
+}
+
 async function doDownload() {
   if (!state.pages.length || exporting) return;
 
@@ -1555,15 +1602,21 @@ async function doDownload() {
   }
 
   const list = getExportChapters();
-  const filename = sanitizeFilename(
-    els.filenameInput.value,
-    state.outputBase + "-edited.cbz"
-  );
+  // Only a single-chapter export uses the editable filename field. A batch
+  // export derives every name from that chapter's own original file.
+  const singleName =
+    list.length === 1
+      ? sanitizeFilename(
+          els.filenameInput.value,
+          state.originalName || state.name || state.outputBase + ".cbz"
+        )
+      : null;
 
   setExportBusy(true);
   startBatchProgress(list);
   let successes = 0;
   let failures = 0;
+  const usedOutputNames = new Set(); // avoid overwriting duplicate filenames in a batch
 
   try {
     for (let i = 0; i < list.length; i++) {
@@ -1573,14 +1626,13 @@ async function doDownload() {
       try {
         const blob = await buildArchive(chapter, settings, (done, total) => {
           setChapterProgress(chapter, `${done}/${total} pages`);
-          els.batchProgressText.textContent =
-            `Chapter ${i + 1} of ${list.length}: ${chapter.name} — ${done}/${total} pages`;
         });
-        const nameBase = filename.replace(/\.(cbz|zip)$/i, "") || "export";
-        const outputName =
-          list.length === 1
-            ? filename
-            : sanitizeFilename(`${nameBase}_${chapter.outputBase}.cbz`, "chapter.cbz");
+        // Each batch item is named from its own original filename; never from
+        // a name shared with the other items in the batch.
+        const outputName = dedupeOutputName(
+          singleName || chapterOutputName(chapter),
+          usedOutputNames
+        );
         if (directoryHandle) await writeToFolder(outputName, blob);
         else triggerDownload(blob, outputName);
         setChapterProgress(
@@ -1598,8 +1650,10 @@ async function doDownload() {
         failures++;
         renderChapterList();
       }
-      els.batchProgressBar.style.width =
-        Math.round(((i + 1) / list.length) * 100) + "%";
+      if (els.exportProgressBar) {
+        els.exportProgressBar.style.width =
+          Math.round(((i + 1) / list.length) * 100) + "%";
+      }
     }
 
     closeModalAllowBusy();
@@ -1764,8 +1818,10 @@ async function doOverwrite() {
         failures++;
         renderChapterList();
       }
-      els.batchProgressBar.style.width =
-        Math.round(((i + 1) / list.length) * 100) + "%";
+      if (els.exportProgressBar) {
+        els.exportProgressBar.style.width =
+          Math.round(((i + 1) / list.length) * 100) + "%";
+      }
     }
 
     closeModalAllowBusy();
@@ -2094,8 +2150,6 @@ init();
  * Redesign: workspaces, export destinations
  * ------------------------------------------------------------------ */
 
-window.batchSelected = new Set();
-
 function setWorkspace(name) {
   const workspace = name || "library";
   document.body.dataset.workspace = workspace;
@@ -2105,110 +2159,23 @@ function setWorkspace(name) {
   document.querySelectorAll(".nav-item").forEach((button) => {
     button.classList.toggle("active", button.dataset.workspace === workspace);
   });
-  if (workspace === "batch") renderBatch();
   if (workspace === "export") {
     updateExportHint();
     updateCompressionPreview();
-  } else if (typeof releasePreviewResult === "function") {
+  } else if (
+    typeof releasePreviewResult === "function" &&
+    (!els.compareModal || els.compareModal.classList.contains("hidden"))
+  ) {
+    // Keep the preview blob URL alive while the comparison viewer is open.
     releasePreviewResult();
   }
-}
-
-/* ------------------------------------------------------------------ *
- * Batch workspace
- * ------------------------------------------------------------------ */
-
-function renderBatch() {
-  if (!els.batchList) return;
-  els.batchCountBadge.textContent = String(chapters.length);
-
-  const selectedCount = chapters.filter((chapter) => window.batchSelected.has(chapter.id)).length;
-  const totalPages = chapters.reduce((sum, chapter) => sum + chapter.pages.length, 0);
-  const statChapters = $("batchStatChapters");
-  const statSelected = $("batchStatSelected");
-  const statPages = $("batchStatPages");
-  if (statChapters) statChapters.textContent = String(chapters.length);
-  if (statSelected) statSelected.textContent = String(selectedCount);
-  if (statPages) statPages.textContent = String(totalPages);
-
-  const fragment = document.createDocumentFragment();
-
-  if (!chapters.length) {
-    const p = document.createElement("p");
-    p.className = "sidebar-empty";
-    p.textContent = "Import multiple CBZ archives to populate the batch queue.";
-    fragment.appendChild(p);
-  } else {
-    chapters.forEach((chapter) => {
-      const row = document.createElement("label");
-      row.className = "batch-row" + (window.batchSelected.has(chapter.id) ? " selected" : "");
-
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = window.batchSelected.has(chapter.id);
-      checkbox.addEventListener("change", () => {
-        if (checkbox.checked) window.batchSelected.add(chapter.id);
-        else window.batchSelected.delete(chapter.id);
-        renderBatch();
-      });
-
-      const name = document.createElement("span");
-      name.className = "chapter-name";
-      name.textContent = chapter.name;
-
-      const meta = document.createElement("span");
-      meta.className = "chapter-meta";
-      meta.textContent = `${chapter.pages.length} pages`;
-
-      const body = document.createElement("span");
-      body.className = "batch-body";
-      body.append(name, meta);
-
-      const cover = document.createElement("span");
-      cover.className = "batch-cover";
-      const coverPage = chapter.pages[0];
-      if (coverPage && coverPage.blob) {
-        if (!coverPage.url) coverPage.url = makeUrl(coverPage.blob);
-        const img = document.createElement("img");
-        img.src = coverPage.url;
-        img.alt = "";
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.draggable = false;
-        cover.append(img);
-      } else {
-        cover.textContent = "CBZ";
-      }
-
-      row.append(checkbox, cover, body);
-      fragment.appendChild(row);
-    });
-  }
-  els.batchList.replaceChildren(fragment);
-}
-
-function batchSelectAll() {
-  window.batchSelected = new Set(chapters.map((chapter) => chapter.id));
-  renderBatch();
-}
-
-function runBatchExport() {
-  if (!chapters.length) {
-    showError("Import chapters before batch export.");
-    return;
-  }
-  setWorkspace("export");
-  els.exportScope.value = "all";
-  updateExportHint();
-  updateCompressionPreview();
-  doDownload();
 }
 
 /* ------------------------------------------------------------------ *
  * Export destination (File System Access API + fallbacks)
  * ------------------------------------------------------------------ */
 
-async function saveNewWithPicker(startIn) {
+async function saveNewWithPicker(startIn, label = "that location") {
   if (!state.pages.length && !getExportChapters().some((c) => c.pages.length)) {
     showError("Import a chapter before exporting.");
     return;
@@ -2225,7 +2192,7 @@ async function saveNewWithPicker(startIn) {
   const list = getExportChapters();
   const filename = sanitizeFilename(
     els.filenameInput.value,
-    state.outputBase + "-edited.cbz"
+    state.originalName || state.name || state.outputBase + ".cbz"
   );
 
   // Single-file export: showSaveFilePicker where supported.
@@ -2245,7 +2212,7 @@ async function saveNewWithPicker(startIn) {
       await writable.write(blob);
       await writable.close();
       els.finalSize.textContent = formatBytes(blob.size);
-      showSuccess(`Saved ${filename}.`);
+      showSuccess(`Saved ${filename} to ${label}.`);
       return;
     } catch (err) {
       if (err && err.name === "AbortError") {
@@ -2256,16 +2223,24 @@ async function saveNewWithPicker(startIn) {
     }
   }
 
-  // Batch export: choose a directory where supported.
+  // Batch export: choose a directory where supported. Each chapter is written
+  // with its own original filename by doDownload().
   if (list.length > 1 && typeof window.showDirectoryPicker === "function") {
     const ok = await chooseFolder(startIn);
-    if (ok) {
-      await doDownload();
+    if (!ok) {
+      setStatus("Save cancelled.");
       return;
     }
+    await doDownload();
+    return;
   }
 
-  // Fallback: normal download(s).
+  // Browsers without the File System Access API cannot write into a specific
+  // folder; export as a normal download and say so clearly.
+  toast(
+    `Direct saving to ${label} is not supported in this browser. Exporting as a download instead.`,
+    "info"
+  );
   await doDownload();
 }
 
@@ -2302,37 +2277,47 @@ async function updateCompressionPreviewNow() {
     els.compressionPreviewNote.textContent = "Preview uses the first page; final output depends on all pages.";
   }
 
-  if (!state.pages.length) return;
-
-  let settings;
   try {
-    settings = readExportSettings();
-  } catch (err) {
-    if (els.compressionPreviewNote) els.compressionPreviewNote.textContent = err.message;
-    return;
-  }
+    if (!state.pages.length) return;
 
-  const page = state.pages[0];
-  els.compressionOriginal.src = page.url;
+    let settings;
+    try {
+      settings = readExportSettings();
+    } catch (err) {
+      if (els.compressionPreviewNote) els.compressionPreviewNote.textContent = err.message;
+      return;
+    }
 
-  let result;
-  try {
-    result = await processPage(page, settings, new Set());
-  } catch (err) {
-    if (els.compressionPreviewNote) els.compressionPreviewNote.textContent = "Preview unavailable: " + err.message;
-    return;
-  }
-  if (token !== previewToken) return;
+    const page = state.pages[0];
+    // Actual bytes from the imported archive — not a placeholder.
+    els.compressionOriginal.src = page.url;
 
-  if (result.blob === page.blob) {
-    els.compressionResult.src = page.url;
-  } else {
-    previewResultUrl = makeUrl(result.blob);
-    els.compressionResult.src = previewResultUrl;
-  }
-  if (els.compressionPreviewNote) {
-    els.compressionPreviewNote.textContent =
-      `Original ${formatBytes(page.blob.size)} · preview result ${formatBytes(result.blob.size)} · sampled first page; not a guaranteed final size.`;
+    let result;
+    try {
+      result = await processPage(page, settings, new Set());
+    } catch (err) {
+      if (els.compressionPreviewNote) {
+        els.compressionPreviewNote.textContent = "Preview unavailable: " + err.message;
+      }
+      return;
+    }
+    if (token !== previewToken) return;
+
+    if (result.blob === page.blob) {
+      els.compressionResult.src = page.url;
+    } else {
+      previewResultUrl = makeUrl(result.blob);
+      els.compressionResult.src = previewResultUrl;
+    }
+    if (els.compressionPreviewNote) {
+      els.compressionPreviewNote.textContent =
+        `Original ${formatBytes(page.blob.size)} · preview result ${formatBytes(result.blob.size)} · sampled first page; not a guaranteed final size.`;
+    }
+  } finally {
+    // The large viewer must always show the same actual images as the previews.
+    if (els.compareModal && !els.compareModal.classList.contains("hidden")) {
+      syncCompareSources();
+    }
   }
 }
 
@@ -2357,26 +2342,33 @@ function applyQualityMode() {
 
 function setupRedesign() {
   Object.assign(els, {
-    batchList: $("batchList"),
-    batchCountBadge: $("batchCountBadge"),
-    batchSelectAllBtn: $("batchSelectAllBtn"),
-    batchExportBtn: $("batchExportBtn"),
-
-    saveDownloadsBtn: $("saveDownloadsBtn"),
-    saveDocumentsBtn: $("saveDocumentsBtn"),
     saveVideosBtn: $("saveVideosBtn"),
     saveDesktopBtn: $("saveDesktopBtn"),
-    browseFolderBtn: $("browseFolderBtn"),
-
+    compareBtn: $("compareBtn"),
     compressionOriginal: $("compressionOriginal"),
     compressionResult: $("compressionResult"),
     compressionPreviewNote: $("compressionPreviewNote"),
     qualityExplanation: $("qualityExplanation"),
-
+    compareModal: $("compareModal"),
+    compareCloseBtn: $("compareCloseBtn"),
+    compareOriginal: $("compareOriginal"),
+    compareResult: $("compareResult"),
+    compareZoom: $("compareZoom"),
+    compareZoomValue: $("compareZoomValue"),
+    compareZoomIn: $("compareZoomIn"),
+    compareZoomOut: $("compareZoomOut"),
+    compareZoomReset: $("compareZoomReset"),
+    compareSync: $("compareSync"),
+    compareStatus: $("compareStatus"),
+    comparePanes: Array.from(document.querySelectorAll(".compare-pane")),
+    compareScrolls: Array.from(document.querySelectorAll(".compare-scroll")),
   });
 
   document.querySelectorAll(".nav-item").forEach((button) => {
-    button.addEventListener("click", () => setWorkspace(button.dataset.workspace));
+    button.addEventListener("click", () => {
+      setWorkspace(button.dataset.workspace);
+      closeSidebar(); // auto-close drawer on tab selection
+    });
   });
 
   // Make the library dropzone a keyboard-friendly import target too.
@@ -2392,16 +2384,13 @@ function setupRedesign() {
     });
   }
 
-  // Batch workspace
-  els.batchSelectAllBtn.addEventListener("click", batchSelectAll);
-  els.batchExportBtn.addEventListener("click", runBatchExport);
-
-  // Export destinations
-  els.saveDownloadsBtn.addEventListener("click", () => saveNewWithPicker("downloads"));
-  els.saveDocumentsBtn.addEventListener("click", () => saveNewWithPicker("documents"));
-  els.saveVideosBtn.addEventListener("click", () => saveNewWithPicker("videos"));
-  els.saveDesktopBtn.addEventListener("click", () => saveNewWithPicker("desktop"));
-  els.browseFolderBtn.addEventListener("click", () => saveNewWithPicker(undefined));
+  // Export destinations (only Videos and Desktop are offered)
+  if (els.saveVideosBtn) {
+    els.saveVideosBtn.addEventListener("click", () => saveNewWithPicker("videos", "Videos"));
+  }
+  if (els.saveDesktopBtn) {
+    els.saveDesktopBtn.addEventListener("click", () => saveNewWithPicker("desktop", "Desktop"));
+  }
 
   // Compression preview triggers
   for (const control of [
@@ -2414,6 +2403,7 @@ function setupRedesign() {
     els.resizeMaxW,
     els.resizeMaxH,
     els.preserveAspect,
+    els.stripMetadata,
   ]) {
     if (!control) continue;
     control.addEventListener("change", updateCompressionPreview);
@@ -2426,7 +2416,306 @@ function setupRedesign() {
   els.previewImage.addEventListener("load", updatePageInfo);
   setWorkspace("library");
   renderAll();
-  renderBatch();
+}
+
+
+/* ------------------------------------------------------------------ *
+ * Auto-hiding sidebar drawer
+ * ------------------------------------------------------------------ */
+
+let sidebarOpen = false;
+
+function openSidebar() {
+  cancelSidebarClose();
+  if (sidebarOpen) return;
+  sidebarOpen = true;
+  if (els.appSidebar) els.appSidebar.classList.add("open");
+  if (els.sidebarBackdrop) els.sidebarBackdrop.classList.remove("hidden");
+  if (els.sidebarToggle) {
+    els.sidebarToggle.setAttribute("aria-expanded", "true");
+    els.sidebarToggle.setAttribute("aria-label", "Close navigation menu");
+  }
+}
+
+function closeSidebar() {
+  cancelSidebarClose();
+  if (!sidebarOpen) return;
+  sidebarOpen = false;
+  if (els.appSidebar) els.appSidebar.classList.remove("open");
+  if (els.sidebarBackdrop) els.sidebarBackdrop.classList.add("hidden");
+  if (els.sidebarToggle) {
+    els.sidebarToggle.setAttribute("aria-expanded", "false");
+    els.sidebarToggle.setAttribute("aria-label", "Open navigation menu");
+  }
+}
+
+/* Sidebar is HOVER-based: hidden by default; slides open when the cursor
+   enters the hamburger trigger or the sidebar; slides closed when the cursor
+   leaves both; stays open while the cursor is inside; selecting a tab closes.
+   No clicking required. Small close delay + relatedTarget check prevents
+   accidental closing when moving the cursor from the icon into the sidebar. */
+let sidebarCloseTimer = null;
+const SIDEBAR_CLOSE_DELAY = 200;
+
+function cancelSidebarClose() {
+  if (sidebarCloseTimer) { clearTimeout(sidebarCloseTimer); sidebarCloseTimer = null; }
+}
+
+function scheduleSidebarClose() {
+  cancelSidebarClose();
+  sidebarCloseTimer = setTimeout(closeSidebar, SIDEBAR_CLOSE_DELAY);
+}
+
+function inSidebarZone(node) {
+  if (!node) return false;
+  return (
+    els.appSidebar === node ||
+    els.sidebarToggle === node ||
+    els.appSidebar.contains(node) ||
+    els.sidebarToggle.contains(node)
+  );
+}
+
+function initSidebar() {
+  if (!els.appSidebar || !els.sidebarToggle) return;
+  // hidden by default
+  closeSidebar();
+
+  // ---- hover-based primary interaction (no click required) ----
+  // Treat the hamburger trigger + sidebar as ONE combined zone:
+  //  - entering either part cancels any pending close and keeps/opens it,
+  //  - moving between trigger and sidebar never closes it (no accidental close),
+  //  - leaving BOTH parts schedules an automatic close.
+  const onEnter = () => { cancelSidebarClose(); openSidebar(); };
+  const onLeave = (event) => {
+    if (inSidebarZone(event.relatedTarget)) return; // moving within trigger + sidebar: stay open
+    scheduleSidebarClose();
+  };
+
+  els.sidebarToggle.addEventListener("mouseenter", onEnter);
+  els.appSidebar.addEventListener("mouseenter", onEnter);
+  els.sidebarToggle.addEventListener("mouseleave", onLeave);
+  els.appSidebar.addEventListener("mouseleave", onLeave);
+  // any movement inside the zone cancels a pending close (stays open)
+  els.sidebarToggle.addEventListener("mouseover", cancelSidebarClose);
+  els.appSidebar.addEventListener("mouseover", cancelSidebarClose);
+
+  // NOTE: no click listener on the trigger; opening/closing is hover-driven.
+  // keyboard accessibility: focus opens (hover remains the primary behavior)
+  els.sidebarToggle.addEventListener("focusin", onEnter);
+
+  // selecting a tab closes automatically (handled in nav wiring too)
+  // backdrop click + Escape close remain as conveniences; not required
+  if (els.sidebarBackdrop) els.sidebarBackdrop.addEventListener("click", closeSidebar);
+  window.addEventListener("keydown", (event) => { if (event.key === "Escape") closeSidebar(); });
 }
 
 setupRedesign();
+
+/* ------------------------------------------------------------------ *
+ * Compression comparison viewer (large side-by-side + zoom)
+ * ------------------------------------------------------------------ */
+
+const compareState = {
+  sync: true,
+  percent: [100, 100], // per-pane zoom, so sync can be turned off
+  active: 0,
+  scrolling: false,
+};
+
+function compareImages() {
+  return [els.compareOriginal, els.compareResult];
+}
+
+function setCompareStatus(message) {
+  if (!els.compareStatus) return;
+  els.compareStatus.textContent = message || "";
+  els.compareStatus.classList.toggle("hidden", !message);
+}
+
+// Use the exact same blobs as the small previews: the original page and the
+// freshly processed page. No placeholders or duplicated mock images.
+function syncCompareSources() {
+  const pairs = [
+    [els.compareOriginal, els.compressionOriginal],
+    [els.compareResult, els.compressionResult],
+  ];
+  for (const [img, preview] of pairs) {
+    if (!img || !preview) continue;
+    const src = preview.getAttribute("src");
+    if (src) {
+      if (img.getAttribute("src") !== src) img.src = src;
+    } else {
+      img.removeAttribute("src");
+    }
+  }
+}
+
+function updateCompareZoomUI() {
+  const percent = compareState.percent[compareState.active];
+  if (els.compareZoomValue) els.compareZoomValue.textContent = `${percent}%`;
+  if (els.compareZoom) els.compareZoom.value = String(percent);
+  if (els.compareSync) els.compareSync.checked = compareState.sync;
+}
+
+function setActiveComparePane(index) {
+  compareState.active = index === 1 ? 1 : 0;
+  for (const pane of els.comparePanes || []) {
+    pane.classList.toggle("active", Number(pane.dataset.pane) === compareState.active);
+  }
+  updateCompareZoomUI();
+}
+
+function applyCompareZoom() {
+  compareImages().forEach((img, index) => {
+    if (!img) return;
+    img.style.width = `${compareState.percent[index]}%`;
+    img.style.height = "auto"; // preserve aspect ratio at every zoom level
+  });
+  updateCompareZoomUI();
+}
+
+function setCompareZoom(percent) {
+  const value = clamp(Math.round(percent), 10, 400);
+  if (compareState.sync) compareState.percent = [value, value];
+  else compareState.percent[compareState.active] = value;
+  applyCompareZoom();
+}
+
+function resetCompareView() {
+  compareState.sync = true;
+  compareState.percent = [100, 100];
+  compareState.scrolling = false;
+  setActiveComparePane(0);
+  applyCompareZoom();
+  for (const scroll of els.compareScrolls || []) {
+    scroll.scrollLeft = 0;
+    scroll.scrollTop = 0;
+  }
+}
+
+async function openCompareViewer() {
+  if (!els.compareModal) return;
+  els.compareModal.classList.remove("hidden");
+  resetCompareView();
+  syncCompareSources();
+
+  // Regenerate the preview first so the viewer always shows actual, current
+  // images even if it is opened immediately after switching workspaces.
+  clearTimeout(previewTimer);
+  setCompareStatus("Refreshing preview…");
+  try {
+    await updateCompressionPreviewNow();
+  } finally {
+    syncCompareSources();
+    const hasImage = compareImages().some((img) => img && img.getAttribute("src"));
+    setCompareStatus(
+      hasImage ? "" : "No preview available. Import a chapter with images first."
+    );
+    applyCompareZoom();
+  }
+  if (els.compareCloseBtn) els.compareCloseBtn.focus();
+}
+
+function closeCompareViewer() {
+  if (els.compareModal) els.compareModal.classList.add("hidden");
+  setCompareStatus("");
+}
+
+function wireCompareViewer() {
+  // Clicking either preview (or the Compare button) opens the same viewer.
+  for (const trigger of document.querySelectorAll(".compare-trigger")) {
+    trigger.addEventListener("click", openCompareViewer);
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openCompareViewer();
+      }
+    });
+  }
+  if (els.compareBtn) els.compareBtn.addEventListener("click", openCompareViewer);
+  if (els.compareCloseBtn) els.compareCloseBtn.addEventListener("click", closeCompareViewer);
+  if (els.compareModal) {
+    els.compareModal.addEventListener("click", (event) => {
+      if (event.target === els.compareModal) closeCompareViewer();
+    });
+  }
+  window.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      els.compareModal &&
+      !els.compareModal.classList.contains("hidden")
+    ) {
+      closeCompareViewer();
+    }
+  });
+
+  if (els.compareZoom) {
+    els.compareZoom.addEventListener("input", () => setCompareZoom(Number(els.compareZoom.value)));
+  }
+  if (els.compareZoomIn) {
+    els.compareZoomIn.addEventListener("click", () =>
+      setCompareZoom(compareState.percent[compareState.active] + 25)
+    );
+  }
+  if (els.compareZoomOut) {
+    els.compareZoomOut.addEventListener("click", () =>
+      setCompareZoom(compareState.percent[compareState.active] - 25)
+    );
+  }
+  if (els.compareZoomReset) {
+    els.compareZoomReset.addEventListener("click", resetCompareView);
+  }
+  if (els.compareSync) {
+    els.compareSync.addEventListener("change", () => {
+      compareState.sync = els.compareSync.checked;
+      if (compareState.sync) {
+        const shared = compareState.percent[compareState.active];
+        compareState.percent = [shared, shared];
+      }
+      applyCompareZoom();
+    });
+  }
+
+  (els.comparePanes || []).forEach((pane, index) => {
+    const activate = () => setActiveComparePane(index);
+    pane.addEventListener("pointerdown", activate);
+    pane.addEventListener("mouseenter", activate);
+    pane.addEventListener("focusin", activate);
+    // Ctrl / Cmd + wheel zooms the hovered pane; sync follows when enabled.
+    pane.addEventListener(
+      "wheel",
+      (event) => {
+        if (!event.ctrlKey && !event.metaKey) return;
+        event.preventDefault();
+        activate();
+        setCompareZoom(
+          compareState.percent[compareState.active] + (event.deltaY < 0 ? 25 : -25)
+        );
+      },
+      { passive: false }
+    );
+  });
+
+  (els.compareScrolls || []).forEach((scroll, index) => {
+    scroll.addEventListener("scroll", () => {
+      if (!compareState.sync || compareState.scrolling) return;
+      const other = (els.compareScrolls || [])[1 - index];
+      if (!other) return;
+      compareState.scrolling = true;
+      other.scrollLeft = scroll.scrollLeft;
+      other.scrollTop = scroll.scrollTop;
+      requestAnimationFrame(() => {
+        compareState.scrolling = false;
+      });
+    });
+  });
+
+  for (const img of compareImages()) {
+    if (img) img.addEventListener("load", applyCompareZoom);
+  }
+  applyCompareZoom();
+}
+
+initSidebar();
+wireCompareViewer();

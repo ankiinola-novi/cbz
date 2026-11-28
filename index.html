@@ -11,7 +11,8 @@
   <body>
     <!-- Icon sprite -->
     <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <symbol id="i-library" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"></path></symbol>
+<symbol id="i-library" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <rect x="3" y="3" width="7.5" height="7.5" rx="2"></rect>
         <rect x="13.5" y="3" width="7.5" height="7.5" rx="2"></rect>
         <rect x="3" y="13.5" width="7.5" height="7.5" rx="2"></rect>
@@ -21,11 +22,6 @@
         <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
         <circle cx="8.5" cy="9.5" r="1.6"></circle>
         <path d="M4 17.5l4.8-4.8 3.4 3.4 3.1-3.1L20 17.5"></path>
-      </symbol>
-      <symbol id="i-batch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-        <rect x="3.5" y="4" width="17" height="4.2" rx="1.6"></rect>
-        <rect x="3.5" y="10" width="17" height="4.2" rx="1.6"></rect>
-        <rect x="3.5" y="16" width="17" height="4.2" rx="1.6"></rect>
       </symbol>
       <symbol id="i-export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3v11"></path>
@@ -121,7 +117,12 @@
     </svg>
 
     <div class="app">
-      <aside class="app-sidebar">
+      <!-- Backdrop must live inside .app: its z-index (55) has to share the
+           same stacking context as the sidebar (60) and toggle (70). Outside
+           .app it covered both and caused a hover open/close loop. -->
+      <div id="sidebarBackdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+      <aside id="appSidebar" class="app-sidebar" aria-label="Main navigation">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
             <svg class="icon"><use href="#i-layers"></use></svg>
@@ -142,10 +143,6 @@
             <button class="nav-item" data-workspace="editor" type="button">
               <span class="nav-icon"><svg class="icon"><use href="#i-editor"></use></svg></span>
               <span class="nav-text">Page editor</span>
-            </button>
-            <button class="nav-item" data-workspace="batch" type="button">
-              <span class="nav-icon"><svg class="icon"><use href="#i-batch"></use></svg></span>
-              <span class="nav-text">Batch</span>
             </button>
             <button class="nav-item" data-workspace="export" type="button">
               <span class="nav-icon"><svg class="icon"><use href="#i-export"></use></svg></span>
@@ -172,6 +169,9 @@
       </aside>
 
       <div class="app-main">
+        <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">
+          <svg class="icon"><use href="#i-menu"></use></svg>
+        </button>
         <main class="workspace-shell">
           <!-- A. Library / imported CBZ files -->
           <section id="libraryWorkspace" class="workspace active" data-section="library" aria-label="Library">
@@ -328,103 +328,13 @@
             </div>
           </section>
 
-          <!-- D. Batch processing -->
-          <section id="batchWorkspace" class="workspace" data-section="batch" aria-label="Batch processing">
-            <div class="section-head workspace-head">
-              <div class="section-heading">
-                <p class="eyebrow">Workspace</p>
-                <h1>Batch processing</h1>
-                <p class="section-subtitle">Process multiple imported chapters sequentially. Errors are reported per chapter.</p>
-              </div>
-              <div class="section-actions">
-                <button id="batchSelectAllBtn" class="btn" type="button">
-                  <svg class="icon"><use href="#i-check"></use></svg>
-                  Select all chapters
-                </button>
-              </div>
-            </div>
-
-            <div class="workspace-scroll">
-              <div class="batch-summary">
-                <div class="stat-card">
-                  <span class="stat-icon"><svg class="icon"><use href="#i-library"></use></svg></span>
-                  <div><span>Chapters</span><strong id="batchStatChapters">0</strong></div>
-                </div>
-                <div class="stat-card">
-                  <span class="stat-icon"><svg class="icon"><use href="#i-check"></use></svg></span>
-                  <div><span>Selected</span><strong id="batchStatSelected">0</strong></div>
-                </div>
-                <div class="stat-card">
-                  <span class="stat-icon"><svg class="icon"><use href="#i-image"></use></svg></span>
-                  <div><span>Total pages</span><strong id="batchStatPages">0</strong></div>
-                </div>
-              </div>
-
-              <div class="panel batch-panel">
-                <div class="panel-head">
-                  <h2>
-                    <span class="panel-icon"><svg class="icon"><use href="#i-batch"></use></svg></span>
-                    Batch queue <span id="batchCountBadge" class="badge">0</span>
-                  </h2>
-                  <span class="panel-kicker">Applies compression, resizing and format settings from Export</span>
-                </div>
-                <div id="batchList" class="batch-list">
-                  <p class="sidebar-empty">Import multiple CBZ archives to populate the batch queue.</p>
-                </div>
-                <div class="panel-actions">
-                  <button id="batchExportBtn" class="btn primary" type="button">
-                    <svg class="icon"><use href="#i-export"></use></svg>
-                    Export batch with export settings
-                  </button>
-                </div>
-              </div>
-
-              <div class="panel hidden" id="batchProgressWrap">
-                <div class="panel-head">
-                  <h2>
-                    <span class="panel-icon"><svg class="icon"><use href="#i-gauge"></use></svg></span>
-                    Batch progress
-                  </h2>
-                  <span class="panel-kicker">Live</span>
-                </div>
-                <div id="batchProgressText">Preparing…</div>
-                <div class="progress-bar"><span id="batchProgressBar"></span></div>
-                <div id="chapterProgress"></div>
-              </div>
-
-              <div class="batch-guide" aria-label="Batch workflow">
-                <div class="guide-step">
-                  <span class="guide-num">01</span>
-                  <div>
-                    <strong>Select chapters</strong>
-                    <span>Pick one or more archives from the queue.</span>
-                  </div>
-                </div>
-                <div class="guide-step">
-                  <span class="guide-num">02</span>
-                  <div>
-                    <strong>Configure output</strong>
-                    <span>Format, compression and resizing come from Export.</span>
-                  </div>
-                </div>
-                <div class="guide-step">
-                  <span class="guide-num">03</span>
-                  <div>
-                    <strong>Export together</strong>
-                    <span>Every selected chapter is written as a separate CBZ.</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
           <!-- E. Export settings -->
           <section id="exportWorkspace" class="workspace" data-section="export" aria-label="Export settings">
             <div class="section-head workspace-head">
               <div class="section-heading">
                 <p class="eyebrow">Workspace</p>
                 <h1>Export</h1>
-                <p class="section-subtitle">Output filename, destination, compression and format. Nothing is uploaded.</p>
+                <p class="section-subtitle">Choose a destination, tune compression, then write every edited archive under its own original filename. Nothing is uploaded.</p>
               </div>
               <div class="section-actions">
                 <button id="exportBtn" class="btn primary" type="button">
@@ -434,143 +344,182 @@
               </div>
             </div>
 
-            <div class="workspace-scroll">
+            <div class="workspace-scroll export-scroll">
               <div class="export-grid">
-                <div class="panel">
-                  <div class="panel-head">
-                    <h2>
-                      <span class="panel-icon"><svg class="icon"><use href="#i-file"></use></svg></span>
-                      Output
-                    </h2>
-                    <span class="panel-kicker">Destination</span>
-                  </div>
-                  <label class="filename-field" for="filenameInput">
-                    Output filename
-                    <input id="filenameInput" type="text" spellcheck="false" autocomplete="off" placeholder="chapter.cbz" />
-                  </label>
-                  <p id="exportHint" class="hint"></p>
-                  <label class="field-row">Chapters
-                    <select id="exportScope">
-                      <option value="active">This chapter</option>
-                      <option value="all">All edited chapters</option>
-                    </select>
-                  </label>
-
-                  <h3>Destination</h3>
-                  <div class="destination-grid">
-                    <button id="saveDownloadsBtn" class="btn" type="button">
-                      <svg class="icon"><use href="#i-download-cloud"></use></svg>
-                      Save to Downloads
-                    </button>
-                    <button id="saveDocumentsBtn" class="btn" type="button">
-                      <svg class="icon"><use href="#i-file"></use></svg>
-                      Save to Documents
-                    </button>
-                    <button id="saveVideosBtn" class="btn" type="button">
-                      <svg class="icon"><use href="#i-image"></use></svg>
-                      Save to Videos
-                    </button>
-                    <button id="saveDesktopBtn" class="btn" type="button">
-                      <svg class="icon"><use href="#i-frame"></use></svg>
-                      Save to Desktop
-                    </button>
-                    <button id="browseFolderBtn" class="btn" type="button">
-                      <svg class="icon"><use href="#i-folder"></use></svg>
-                      Browse any folder…
-                    </button>
-                  </div>
-                  <button id="chooseFolderBtn" class="btn" type="button">
-                    <svg class="icon"><use href="#i-folder"></use></svg>
-                    Choose output folder
-                  </button>
-                  <div id="folderInfo" class="folder-info hidden"></div>
-                  <p class="hint">Folders are only accessed after you choose them. Unsupported browsers fall back to a normal download.</p>
-                </div>
-
-                <div class="panel">
-                  <div class="panel-head">
-                    <h2>
-                      <span class="panel-icon"><svg class="icon"><use href="#i-sliders"></use></svg></span>
-                      Compression
-                    </h2>
-                    <span class="panel-kicker">Quality &amp; size</span>
-                  </div>
-                  <div class="quality-modes">
-                    <label class="quality-mode">
-                      <input type="radio" name="qualityMode" value="lossless" checked />
-                      <span>Lossless <span class="muted">No quality loss; PNG, or reuse originals</span></span>
+                <div class="export-column">
+                  <section class="panel export-panel">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-file"></use></svg></span>
+                        Output
+                      </h2>
+                      <span class="panel-kicker">01 · File</span>
+                    </div>
+                    <label class="filename-field" for="filenameInput">
+                      Filename for this chapter
+                      <input id="filenameInput" type="text" spellcheck="false" autocomplete="off" placeholder="chapter.cbz" />
                     </label>
-                    <label class="quality-mode">
-                      <input type="radio" name="qualityMode" value="lossy" />
-                      <span>Lossy <span class="muted">Smaller files; slight quality loss</span></span>
-                    </label>
-                  </div>
-
-                  <label class="field-row">Output format <select id="outputFormat"></select></label>
-                  <label class="field-row">Quality
-                    <select id="qualityPreset">
-                      <option value="original" selected>Original quality (no recompression)</option>
-                      <option value="high">High quality</option>
-                      <option value="balanced">Balanced</option>
-                      <option value="maximum">Heavy compression</option>
-                      <option value="custom">Custom…</option>
-                    </select>
-                  </label>
-                  <label class="field-row quality-field hidden" id="customQualityField">Custom quality
-                    <input id="customQuality" type="range" min="10" max="100" value="78" />
-                    <span id="customQualityValue">78%</span>
-                  </label>
-                  <p id="qualityExplanation" class="hint">Original quality reuses unchanged images without recompression. Higher quality preserves detail; heavy compression makes smaller files with more visible artifacts. PNG is lossless. Quality applies to JPEG, WebP and AVIF output.</p>
-
-                  <label class="check-row"><input id="resizeEnabled" type="checkbox" /> Resize images</label>
-                  <div id="resizeControls" class="resize-controls hidden">
-                    <label class="field-row">Method
-                      <select id="resizeMode">
-                        <option value="percent">By percentage</option>
-                        <option value="dimensions">Maximum dimensions</option>
+                    <p id="exportHint" class="hint"></p>
+                    <label class="field-row">Chapters
+                      <select id="exportScope">
+                        <option value="active">This chapter</option>
+                        <option value="all">All edited chapters</option>
                       </select>
                     </label>
-                    <label class="field-row" id="resizePercentField">Scale <input id="resizePercent" type="number" min="1" max="100" value="75" /> %</label>
-                    <div id="resizeDimensionFields" class="hidden">
-                      <label class="field-row">Max width <input id="resizeMaxW" type="number" min="1" value="1600" /></label>
-                      <label class="field-row">Max height <input id="resizeMaxH" type="number" min="1" value="1600" /></label>
+                    <p class="hint small">Batch exports always keep each archive's own filename and extension. The field above applies only to this chapter.</p>
+                  </section>
+
+                  <section class="panel export-panel">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-folder"></use></svg></span>
+                        Destination
+                      </h2>
+                      <span class="panel-kicker">02 · Location</span>
                     </div>
-                    <label class="check-row"><input id="preserveAspect" type="checkbox" checked /> Preserve aspect ratio</label>
-                  </div>
-                  <p class="hint">Unchanged images are reused as-is unless conversion, compression or resizing is requested.</p>
+                    <p class="panel-intro">Choose where the exported CBZ files are written.</p>
+                    <div class="destination-grid">
+                      <button id="saveVideosBtn" class="destination-card" type="button">
+                        <span class="destination-icon"><svg class="icon"><use href="#i-image"></use></svg></span>
+                        <span class="destination-copy">
+                          <strong>Save to Videos</strong>
+                          <small>Write files to your Videos folder</small>
+                        </span>
+                      </button>
+                      <button id="saveDesktopBtn" class="destination-card" type="button">
+                        <span class="destination-icon"><svg class="icon"><use href="#i-frame"></use></svg></span>
+                        <span class="destination-copy">
+                          <strong>Save to Desktop</strong>
+                          <small>Write files to your Desktop</small>
+                        </span>
+                      </button>
+                    </div>
+                    <div class="destination-advanced">
+                      <button id="chooseFolderBtn" class="btn" type="button">
+                        <svg class="icon"><use href="#i-folder"></use></svg>
+                        Choose another folder…
+                      </button>
+                      <div id="folderInfo" class="folder-info hidden"></div>
+                    </div>
+                    <p class="hint small">Folders are only accessed after you choose them. Browsers without direct folder access download files normally.</p>
+                  </section>
                 </div>
 
-                <div class="panel">
-                  <div class="panel-head">
-                    <h2>
-                      <span class="panel-icon"><svg class="icon"><use href="#i-image"></use></svg></span>
-                      Compression preview
-                    </h2>
-                    <span class="panel-kicker">First page sample</span>
-                  </div>
-                  <div class="compression-preview">
-                    <figure><img id="compressionOriginal" alt="Original first page" /><figcaption>Original</figcaption></figure>
-                    <figure><img id="compressionResult" alt="Compressed preview" /><figcaption>Result preview</figcaption></figure>
-                  </div>
-                  <p id="compressionPreviewNote" class="hint">Preview uses the first page; final output depends on all pages.</p>
-                </div>
+                <div class="export-column">
+                  <section class="panel export-panel">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-sliders"></use></svg></span>
+                        Compression
+                      </h2>
+                      <span class="panel-kicker">03 · Quality &amp; size</span>
+                    </div>
+                    <div class="quality-modes">
+                      <label class="quality-mode">
+                        <input type="radio" name="qualityMode" value="lossless" checked />
+                        <span>Lossless <span class="muted">No quality loss; PNG, or reuse originals</span></span>
+                      </label>
+                      <label class="quality-mode">
+                        <input type="radio" name="qualityMode" value="lossy" />
+                        <span>Lossy <span class="muted">Smaller files; slight quality loss</span></span>
+                      </label>
+                    </div>
 
-                <div class="panel size-section">
-                  <div class="panel-head">
-                    <h2>
-                      <span class="panel-icon"><svg class="icon"><use href="#i-gauge"></use></svg></span>
-                      Archive size
-                    </h2>
-                    <span class="panel-kicker">Estimate</span>
-                  </div>
-                  <div class="size-grid">
-                    <span>Original</span><span id="originalSize">—</span>
-                    <span>Sample estimate</span><span id="estimatedSize">—</span>
-                    <span>Final exported size</span><span id="finalSize">—</span>
-                  </div>
-                  <p class="hint">Estimate is sampled and approximate; it is not a guarantee. Actual final size is shown after processing.</p>
+                    <label class="field-row">Output format <select id="outputFormat"></select></label>
+                    <label class="field-row">Quality
+                      <select id="qualityPreset">
+                        <option value="original" selected>Original quality (no recompression)</option>
+                        <option value="high">High quality</option>
+                        <option value="balanced">Balanced</option>
+                        <option value="maximum">Heavy compression</option>
+                        <option value="smaller">Smaller File Size</option>
+                        <option value="custom">Custom…</option>
+                      </select>
+                    </label>
+                    <label class="field-row quality-field hidden" id="customQualityField">Custom quality
+                      <input id="customQuality" type="range" min="10" max="100" value="78" />
+                      <span id="customQualityValue">78%</span>
+                    </label>
+                    <p id="qualityExplanation" class="hint">Original quality reuses unchanged images without recompression. Higher quality preserves detail; heavy compression makes smaller files with more visible artifacts. PNG is lossless. Quality applies to JPEG and WebP output.</p>
+
+                    <div class="check-stack">
+                      <label class="check-row"><input id="resizeEnabled" type="checkbox" /> Resize images</label>
+                      <label class="check-row"><input id="stripMetadata" type="checkbox" /> Strip metadata <span class="muted">— remove EXIF/IPTC from lossy exports</span></label>
+                    </div>
+                    <div id="resizeControls" class="resize-controls hidden">
+                      <label class="field-row">Method
+                        <select id="resizeMode">
+                          <option value="percent">By percentage</option>
+                          <option value="dimensions">Maximum dimensions</option>
+                        </select>
+                      </label>
+                      <label class="field-row" id="resizePercentField">Scale <input id="resizePercent" type="number" min="1" max="100" value="75" /> %</label>
+                      <div id="resizeDimensionFields" class="hidden">
+                        <label class="field-row">Max width <input id="resizeMaxW" type="number" min="1" value="1600" /></label>
+                        <label class="field-row">Max height <input id="resizeMaxH" type="number" min="1" value="1600" /></label>
+                      </div>
+                      <label class="check-row"><input id="preserveAspect" type="checkbox" checked /> Preserve aspect ratio</label>
+                    </div>
+                    <p class="hint">Unchanged images are reused as-is unless conversion, compression or resizing is requested.</p>
+                  </section>
+
+                  <section class="panel export-panel">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-image"></use></svg></span>
+                        Compression preview
+                      </h2>
+                      <span class="panel-kicker">04 · First page sample</span>
+                    </div>
+                    <div class="compression-preview">
+                      <figure class="compare-trigger" role="button" tabindex="0" aria-label="Open large comparison: Original">
+                        <img id="compressionOriginal" alt="Original first page" draggable="false" />
+                        <figcaption>Original <span class="zoom-badge">Click to compare</span></figcaption>
+                      </figure>
+                      <figure class="compare-trigger" role="button" tabindex="0" aria-label="Open large comparison: Compressed">
+                        <img id="compressionResult" alt="Compressed preview" draggable="false" />
+                        <figcaption>Compressed <span class="zoom-badge">Click to compare</span></figcaption>
+                      </figure>
+                    </div>
+                    <div class="preview-actions">
+                      <button id="compareBtn" class="btn" type="button">
+                        <svg class="icon"><use href="#i-frame"></use></svg>
+                        Compare full size
+                      </button>
+                      <span class="hint small">Opens a large side-by-side viewer with zoom.</span>
+                    </div>
+                    <p id="compressionPreviewNote" class="hint">Preview uses the first page; final output depends on all pages.</p>
+                  </section>
+
+                  <section class="panel export-panel size-section">
+                    <div class="panel-head">
+                      <h2>
+                        <span class="panel-icon"><svg class="icon"><use href="#i-gauge"></use></svg></span>
+                        Archive size
+                      </h2>
+                      <span class="panel-kicker">Estimate</span>
+                    </div>
+                    <div class="size-grid">
+                      <span>Original</span><span id="originalSize">—</span>
+                      <span>Sample estimate</span><span id="estimatedSize">—</span>
+                      <span>Final exported size</span><span id="finalSize">—</span>
+                    </div>
+                    <p class="hint">Estimate is sampled and approximate; it is not a guarantee. Actual final size is shown after processing.</p>
+                  </section>
                 </div>
               </div>
+
+              <section id="exportProgressPanel" class="panel export-progress-panel hidden" aria-label="Export progress">
+                <div class="panel-head">
+                  <h2>
+                    <span class="panel-icon"><svg class="icon"><use href="#i-gauge"></use></svg></span>
+                    Export progress
+                  </h2>
+                  <span class="panel-kicker">Live</span>
+                </div>
+                <div class="progress-bar"><span id="exportProgressBar"></span></div>
+                <div id="chapterProgress"></div>
+              </section>
 
               <div class="panel-actions export-actions">
                 <button id="downloadBtn" class="btn primary" type="button">
@@ -657,7 +606,36 @@
     <div id="toasts" class="toasts" aria-live="polite"></div>
     <input id="fileInput" type="file" accept=".cbz,.zip,application/zip" multiple hidden />
 
+    <div id="compareModal" class="modal compare-modal hidden" role="dialog" aria-modal="true" aria-labelledby="compareModalTitle">
+      <div class="compare-card">
+        <div class="compare-head">
+          <h2 id="compareModalTitle">Image comparison <span class="muted">— before / after</span></h2>
+          <button id="compareCloseBtn" class="btn icon-btn ghost" type="button" aria-label="Close comparison"><svg class="icon"><use href="#i-x"></use></svg></button>
+        </div>
+        <div class="compare-toolbar" role="toolbar" aria-label="Zoom controls">
+          <button id="compareZoomOut" class="btn icon-btn" type="button" aria-label="Zoom out">&minus;</button>
+          <input id="compareZoom" type="range" min="10" max="400" value="100" aria-label="Zoom" />
+          <span id="compareZoomValue" class="muted">100%</span>
+          <button id="compareZoomIn" class="btn icon-btn" type="button" aria-label="Zoom in">+</button>
+          <button id="compareZoomReset" class="btn btn-sm" type="button">Fit</button>
+          <span class="compare-toolbar-spacer"></span>
+          <label class="compare-sync"><input id="compareSync" type="checkbox" checked /> Sync panes</label>
+        </div>
+        <p id="compareStatus" class="compare-status hidden" role="status"></p>
+        <div class="compare-body">
+          <figure class="compare-pane active" data-pane="0" tabindex="0">
+            <figcaption>Original <span class="muted">(before)</span></figcaption>
+            <div class="compare-scroll"><img id="compareOriginal" alt="Original image" draggable="false" /></div>
+          </figure>
+          <figure class="compare-pane" data-pane="1" tabindex="0">
+            <figcaption>Updated <span class="muted">(after compression)</span></figcaption>
+            <div class="compare-scroll"><img id="compareResult" alt="Updated compressed image" draggable="false" /></div>
+          </figure>
+        </div>
+      </div>
+    </div>
+
     <script src="jszip.min.js"></script>
     <script src="app.js"></script>
-  </body>
+</body>
 </html>
