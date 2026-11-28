@@ -143,10 +143,6 @@
               <span class="nav-icon"><svg class="icon"><use href="#i-editor"></use></svg></span>
               <span class="nav-text">Page editor</span>
             </button>
-            <button class="nav-item" data-workspace="longstrip" type="button">
-              <span class="nav-icon"><svg class="icon"><use href="#i-layers"></use></svg></span>
-              <span class="nav-text">Long Strip Mode</span>
-            </button>
             <button class="nav-item" data-workspace="batch" type="button">
               <span class="nav-icon"><svg class="icon"><use href="#i-batch"></use></svg></span>
               <span class="nav-text">Batch</span>
@@ -329,73 +325,6 @@
                 </dl>
                 <p class="hint">Selection and page details update as you edit. This panel scrolls independently.</p>
               </aside>
-            </div>
-          </section>
-
-          <!-- Long Strip Mode -->
-          <section id="longStripWorkspace" class="workspace" data-section="longstrip" aria-label="Long Strip Mode">
-            <div class="section-head workspace-head">
-              <div class="section-heading">
-                <p class="eyebrow">Workspace</p>
-                <h1>Long Strip Mode</h1>
-                <p class="section-subtitle">Combine every page of the chapter into continuous vertical long images. Blank space between pages is removed; originals stay unchanged.</p>
-              </div>
-              <div class="section-actions">
-                <button id="lsGenerateBtn" class="btn" type="button">Generate preview</button>
-                <button id="lsCancelBtn" class="btn" type="button" disabled>Cancel</button>
-                <button id="lsExportBtn" class="btn primary" type="button" disabled>Export CBZ</button>
-              </div>
-            </div>
-
-            <div class="workspace-scroll">
-              <div class="ls-layout">
-                <div class="panel ls-settings-panel">
-                  <div class="panel-head">
-                    <h2><span class="panel-icon"><svg class="icon"><use href="#i-sliders"></use></svg></span> Settings</h2>
-                    <span class="panel-kicker">Output</span>
-                  </div>
-                  <div class="panel-controls grid-controls">
-                    <label>Spacing (px) <input id="lsSpacing" type="number" min="0" max="500" step="1" value="0" /></label>
-                    <label>Horizontal alignment
-                      <select id="lsAlign">
-                        <option value="start">Start</option>
-                        <option value="center" selected>Center</option>
-                        <option value="end">End</option>
-                      </select>
-                    </label>
-                    <label class="check-row wide-control"><input id="lsTrim" type="checkbox" checked /> Remove blank space between pages</label>
-                    <label class="check-row wide-control"><input id="lsCompareToggle" type="checkbox" checked /> Show original for comparison</label>
-                  </div>
-                  <p class="hint">All pages are combined in reading order at original resolution. Output is losslessly saved; if a single continuous image would exceed safe canvas limits, it is split into multiple safe pages without dropping content.</p>
-                  <p id="lsInfo" class="panel-info"></p>
-                  <div id="lsProgressWrap" class="ls-progress hidden">
-                    <div class="progress-bar"><span id="lsProgressBar"></span></div>
-                    <span id="lsProgressText" class="muted"></span>
-                  </div>
-                </div>
-
-                <div class="panel ls-preview-panel">
-                  <div class="panel-head">
-                    <h2><span class="panel-icon"><svg class="icon"><use href="#i-frame"></use></svg></span> Preview <span id="lsOutputBadge" class="badge">0</span></h2>
-                    <div class="panel-head-actions ls-zoom">
-                      <label>Zoom <input id="lsZoom" type="range" min="10" max="200" value="100" /></label>
-                      <span id="lsZoomValue" class="muted">100%</span>
-                    </div>
-                  </div>
-                  <div id="lsCompare" class="ls-compare">
-                    <div class="ls-compare-col">
-                      <p class="ls-compare-label">Processed</p>
-                      <div id="lsPreviewProcessed" class="ls-preview-scroll">
-                        <p class="sidebar-empty">Generate a preview to see the stitched result.</p>
-                      </div>
-                    </div>
-                    <div class="ls-compare-col" id="lsOriginalCol">
-                      <p class="ls-compare-label">Original</p>
-                      <div id="lsPreviewOriginal" class="ls-preview-scroll"></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </section>
 
