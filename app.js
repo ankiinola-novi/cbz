@@ -33,8 +33,6 @@ const els = {
   toasts: $("toasts"),
   statusText: $("statusText"),
   appSidebar: $("appSidebar"),
-  sidebarToggle: $("sidebarToggle"),
-  sidebarBackdrop: $("sidebarBackdrop"),
   statusBar: document.querySelector(".statusbar"),
 
   cropPanel: $("cropPanel"),
@@ -2365,10 +2363,7 @@ function setupRedesign() {
   });
 
   document.querySelectorAll(".nav-item").forEach((button) => {
-    button.addEventListener("click", () => {
-      setWorkspace(button.dataset.workspace);
-      closeSidebar(); // auto-close drawer on tab selection
-    });
+    button.addEventListener("click", () => setWorkspace(button.dataset.workspace));
   });
 
   // Make the library dropzone a keyboard-friendly import target too.
@@ -2419,96 +2414,7 @@ function setupRedesign() {
 }
 
 
-/* ------------------------------------------------------------------ *
- * Auto-hiding sidebar drawer
- * ------------------------------------------------------------------ */
-
-let sidebarOpen = false;
-
-function openSidebar() {
-  cancelSidebarClose();
-  if (sidebarOpen) return;
-  sidebarOpen = true;
-  if (els.appSidebar) els.appSidebar.classList.add("open");
-  if (els.sidebarBackdrop) els.sidebarBackdrop.classList.remove("hidden");
-  if (els.sidebarToggle) {
-    els.sidebarToggle.setAttribute("aria-expanded", "true");
-    els.sidebarToggle.setAttribute("aria-label", "Close navigation menu");
-  }
-}
-
-function closeSidebar() {
-  cancelSidebarClose();
-  if (!sidebarOpen) return;
-  sidebarOpen = false;
-  if (els.appSidebar) els.appSidebar.classList.remove("open");
-  if (els.sidebarBackdrop) els.sidebarBackdrop.classList.add("hidden");
-  if (els.sidebarToggle) {
-    els.sidebarToggle.setAttribute("aria-expanded", "false");
-    els.sidebarToggle.setAttribute("aria-label", "Open navigation menu");
-  }
-}
-
-/* Sidebar is HOVER-based: hidden by default; slides open when the cursor
-   enters the hamburger trigger or the sidebar; slides closed when the cursor
-   leaves both; stays open while the cursor is inside; selecting a tab closes.
-   No clicking required. Small close delay + relatedTarget check prevents
-   accidental closing when moving the cursor from the icon into the sidebar. */
-let sidebarCloseTimer = null;
-const SIDEBAR_CLOSE_DELAY = 200;
-
-function cancelSidebarClose() {
-  if (sidebarCloseTimer) { clearTimeout(sidebarCloseTimer); sidebarCloseTimer = null; }
-}
-
-function scheduleSidebarClose() {
-  cancelSidebarClose();
-  sidebarCloseTimer = setTimeout(closeSidebar, SIDEBAR_CLOSE_DELAY);
-}
-
-function inSidebarZone(node) {
-  if (!node) return false;
-  return (
-    els.appSidebar === node ||
-    els.sidebarToggle === node ||
-    els.appSidebar.contains(node) ||
-    els.sidebarToggle.contains(node)
-  );
-}
-
-function initSidebar() {
-  if (!els.appSidebar || !els.sidebarToggle) return;
-  // hidden by default
-  closeSidebar();
-
-  // ---- hover-based primary interaction (no click required) ----
-  // Treat the hamburger trigger + sidebar as ONE combined zone:
-  //  - entering either part cancels any pending close and keeps/opens it,
-  //  - moving between trigger and sidebar never closes it (no accidental close),
-  //  - leaving BOTH parts schedules an automatic close.
-  const onEnter = () => { cancelSidebarClose(); openSidebar(); };
-  const onLeave = (event) => {
-    if (inSidebarZone(event.relatedTarget)) return; // moving within trigger + sidebar: stay open
-    scheduleSidebarClose();
-  };
-
-  els.sidebarToggle.addEventListener("mouseenter", onEnter);
-  els.appSidebar.addEventListener("mouseenter", onEnter);
-  els.sidebarToggle.addEventListener("mouseleave", onLeave);
-  els.appSidebar.addEventListener("mouseleave", onLeave);
-  // any movement inside the zone cancels a pending close (stays open)
-  els.sidebarToggle.addEventListener("mouseover", cancelSidebarClose);
-  els.appSidebar.addEventListener("mouseover", cancelSidebarClose);
-
-  // NOTE: no click listener on the trigger; opening/closing is hover-driven.
-  // keyboard accessibility: focus opens (hover remains the primary behavior)
-  els.sidebarToggle.addEventListener("focusin", onEnter);
-
-  // selecting a tab closes automatically (handled in nav wiring too)
-  // backdrop click + Escape close remain as conveniences; not required
-  if (els.sidebarBackdrop) els.sidebarBackdrop.addEventListener("click", closeSidebar);
-  window.addEventListener("keydown", (event) => { if (event.key === "Escape") closeSidebar(); });
-}
+/* The sidebar is a permanent layout column; no show/hide behavior is needed. */
 
 setupRedesign();
 
@@ -2717,5 +2623,4 @@ function wireCompareViewer() {
   applyCompareZoom();
 }
 
-initSidebar();
 wireCompareViewer();
