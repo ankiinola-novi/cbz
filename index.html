@@ -521,9 +521,27 @@
               <div id="overwriteArea" class="overwrite-area hidden">
                 <p id="overwriteWarning" class="warning"></p>
                 <div class="overwrite-actions">
-                  <button id="confirmOverwriteBtn" class="btn danger" type="button">Yes, overwrite</button>
+                  <button id="confirmOverwriteBtn" class="btn danger" type="button">Start Export</button>
                   <button id="fallbackDownloadBtn" class="btn primary" type="button">Download replacement</button>
                   <button id="cancelOverwriteBtn" class="btn" type="button">Cancel</button>
+                </div>
+              </div>
+
+              <div id="permissionRecovery" class="permission-recovery hidden" aria-live="polite">
+                <p id="permissionRecoveryText" class="warning"></p>
+                <ul id="permissionRecoveryList"></ul>
+                <div class="overwrite-actions">
+                  <button id="grantPermissionsBtn" class="btn primary" type="button">Grant permissions &amp; continue</button>
+                  <button id="locateOriginalsBtn" class="btn hidden" type="button">Choose original files…</button>
+                </div>
+              </div>
+
+              <div id="batchSummary" class="batch-summary hidden" aria-live="polite">
+                <p id="batchSummaryText"></p>
+                <ul id="batchFailedList"></ul>
+                <div class="overwrite-actions">
+                  <button id="retryFailedBtn" class="btn primary hidden" type="button">Retry failed chapters</button>
+                  <button id="closeSummaryBtn" class="btn ghost" type="button">Done</button>
                 </div>
               </div>
 

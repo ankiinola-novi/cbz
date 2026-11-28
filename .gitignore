@@ -4,3 +4,4 @@ node_modules/
 Thumbs.db
 *.cbz
 *.cbr
+_runner.html

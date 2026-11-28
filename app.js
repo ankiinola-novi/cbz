@@ -80,6 +80,16 @@ const els = {
   convertChapterBtn: $("convertChapterBtn"),
 
   exportScope: $("exportScope"),
+  permissionRecovery: $("permissionRecovery"),
+  permissionRecoveryText: $("permissionRecoveryText"),
+  permissionRecoveryList: $("permissionRecoveryList"),
+  grantPermissionsBtn: $("grantPermissionsBtn"),
+  locateOriginalsBtn: $("locateOriginalsBtn"),
+  batchSummary: $("batchSummary"),
+  batchSummaryText: $("batchSummaryText"),
+  batchFailedList: $("batchFailedList"),
+  retryFailedBtn: $("retryFailedBtn"),
+  closeSummaryBtn: $("closeSummaryBtn"),
   outputFormat: $("outputFormat"),
   qualityPreset: $("qualityPreset"),
   customQualityField: $("customQualityField"),
@@ -142,6 +152,9 @@ let nextId = 1;
 let exporting = false;
 let directoryHandle = null;
 let converting = false;
+// Active overwrite batch. Holds the handles and the compression settings for
+// the whole run so that no state has to be re-acquired during processing.
+let overwriteSession = null;
 
 function makeChapter(file, handle) {
   return {
@@ -1466,6 +1479,9 @@ function openExportModal() {
   els.resizeDimensionFields.classList.toggle("hidden", els.resizeMode.value !== "dimensions");
   els.overwriteArea.classList.add("hidden");
   els.overwriteBtn.disabled = false;
+  hidePermissionRecovery();
+  hideBatchSummary();
+  overwriteSession = null;
   resetProgress();
   updateExportHint();
   if (typeof setWorkspace === "function") setWorkspace("export");
@@ -1481,6 +1497,9 @@ function closeModal() {
   if (exporting) return;
   if (els.modal) els.modal.classList.add("hidden");
   els.overwriteArea.classList.add("hidden");
+  hidePermissionRecovery();
+  hideBatchSummary();
+  overwriteSession = null;
   els.overwriteBtn.disabled = false;
   if (typeof setWorkspace === "function") setWorkspace("library");
 }
@@ -1560,6 +1579,9 @@ function setExportBusy(busy) {
   els.confirmOverwriteBtn.disabled = busy;
   els.fallbackDownloadBtn.disabled = busy;
   els.cancelOverwriteBtn.disabled = busy;
+  els.grantPermissionsBtn.disabled = busy;
+  els.locateOriginalsBtn.disabled = busy;
+  els.retryFailedBtn.disabled = busy;
   els.filenameInput.disabled = busy;
   els.exportScope.disabled = busy;
   updateButtons();
@@ -1662,27 +1684,67 @@ async function doDownload() {
   }
 }
 
+function hidePermissionRecovery() {
+  els.permissionRecovery.classList.add("hidden");
+  els.permissionRecoveryList.replaceChildren();
+}
+
+function hideBatchSummary() {
+  els.batchSummary.classList.add("hidden");
+  els.batchFailedList.replaceChildren();
+}
+
 function showOverwriteOptions() {
+  if (exporting) return;
+  const list = getExportChapters();
+  if (!list.length || !list.some((chapter) => chapter.pages.length)) {
+    showError("Import a chapter before exporting.");
+    return;
+  }
+
+  // The confirmation is handled on this click. Permission requests must happen
+  // in the *next* click handler, not after this dialog has consumed activation.
+  if (
+    list.length > 1 &&
+    !window.confirm(
+      `Permanently overwrite these ${list.length} original archives?\n\n` +
+        list.map((chapter) => chapter.originalName || chapter.name).join("\n") +
+        "\n\nThis cannot be undone."
+    )
+  ) {
+    setStatus("Overwrite cancelled.");
+    return;
+  }
+
+  const hasHandles = list.every(
+    (chapter) => chapter.handle && typeof chapter.handle.createWritable === "function"
+  );
+  // Chapters without a handle can still be overwritten: the recovery step
+  // lets the user locate their original file in a picker, one gesture at a time.
+  const canLocate =
+    typeof window.showOpenFilePicker === "function" ||
+    typeof window.showSaveFilePicker === "function";
+  const canWrite = hasHandles || canLocate;
+
+  hidePermissionRecovery();
+  hideBatchSummary();
   els.overwriteArea.classList.remove("hidden");
   els.overwriteBtn.disabled = true;
-
-  const list = getExportChapters();
-  const canWrite =
-    list.every((chapter) => chapter.handle) ||
-    typeof window.showSaveFilePicker === "function";
 
   els.overwriteWarning.replaceChildren();
   if (list.length > 1) {
     els.overwriteWarning.append(
       document.createTextNode(
         `This will permanently replace ${list.length} original archives on your device. ` +
-          `A separate confirmation will follow. This cannot be undone.`
+          "Write permission is checked before anything is changed. This cannot be undone."
       )
     );
   } else if (canWrite) {
     els.overwriteWarning.append(
       document.createTextNode("This will permanently replace "),
-      Object.assign(document.createElement("strong"), { textContent: list[0].name }),
+      Object.assign(document.createElement("strong"), {
+        textContent: list[0].originalName || list[0].name,
+      }),
       document.createTextNode(" on your device. This cannot be undone.")
     );
   } else {
@@ -1695,28 +1757,96 @@ function showOverwriteOptions() {
   els.fallbackDownloadBtn.classList.toggle("hidden", canWrite);
 }
 
-async function ensureWritePermission(handle) {
-  if (typeof handle.queryPermission !== "function") return true;
-  let permission = await handle.queryPermission({ mode: "readwrite" });
-  if (permission !== "granted" && typeof handle.requestPermission === "function") {
-    permission = await handle.requestPermission({ mode: "readwrite" });
+/* ------------------------------------------------------------------ *
+ * Write permissions
+ *
+ * requestPermission() and file pickers require transient user activation.
+ * They are therefore only ever called from the preflight below, which runs
+ * inside the user's click. The batch processor only checks permission state;
+ * it never requests permission from a loop, timer or background callback.
+ * ------------------------------------------------------------------ */
+
+const WRITE_MODE = { mode: "readwrite" };
+
+async function queryWritePermission(handle) {
+  if (!handle) return "missing";
+  if (typeof handle.queryPermission !== "function") {
+    // Older implementations prompt on the first createWritable() instead.
+    return "unsupported";
   }
-  return permission === "granted";
+  try {
+    return await handle.queryPermission(WRITE_MODE);
+  } catch (err) {
+    return "error";
+  }
 }
 
-async function doOverwrite() {
-  if (!state.pages.length || exporting) return;
-  const list = getExportChapters();
+function canWriteWithoutPrompt(state) {
+  return state === "granted" || state === "unsupported";
+}
 
-  if (
-    list.length > 1 &&
-    !window.confirm(
-      `Permanently overwrite these ${list.length} original archives?\n\n` +
-        list.map((chapter) => chapter.name).join("\n") +
-        "\n\nThis cannot be undone."
-    )
-  ) {
-    setStatus("Overwrite cancelled.");
+// MUST be called from a user gesture. Never call this from a batch loop.
+async function requestWritePermission(handle) {
+  if (!handle) {
+    return {
+      granted: false,
+      missingHandle: true,
+      reason: "This chapter has no file handle. Choose its original file to continue.",
+    };
+  }
+
+  // Already granted (or implicitly granted by the browser): never re-request.
+  const before = await queryWritePermission(handle);
+  if (canWriteWithoutPrompt(before)) return { granted: true };
+  if (before === "denied") {
+    return { granted: false, reason: "Write access was denied by the browser for this file." };
+  }
+  if (typeof handle.requestPermission !== "function") {
+    return { granted: true }; // the browser will prompt on createWritable()
+  }
+
+  try {
+    const state = await handle.requestPermission(WRITE_MODE);
+    if (state === "granted") return { granted: true };
+    return { granted: false, reason: "Write permission was not granted for this file." };
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    const needsGesture =
+      (err && err.name === "SecurityError") || /activation|user gesture/i.test(message);
+    return {
+      granted: false,
+      needsGesture,
+      reason: needsGesture
+        ? "This browser needs a fresh click to grant write permission for each file. " +
+          "Click 'Grant permissions & continue' again; each click unlocks one more file."
+        : "Could not request write permission: " + message,
+    };
+  }
+}
+
+function startOverwriteSession(chaptersToWrite, settings) {
+  overwriteSession = {
+    list: chaptersToWrite.slice(),
+    settings, // one compression setting set for the whole batch, including retries
+    handles: new Map(chaptersToWrite.map((c) => [c.id, c.handle || null])),
+    pending: new Set(chaptersToWrite.map((c) => c.id)),
+    ready: new Set(),
+    failures: new Map(),
+    missing: new Set(chaptersToWrite.filter((c) => !c.handle).map((c) => c.id)),
+    running: false,
+    summary: null,
+  };
+  hidePermissionRecovery();
+  hideBatchSummary();
+  return overwriteSession;
+}
+
+// Click handler for "Start Export".
+function beginOverwrite() {
+  if (exporting || (overwriteSession && overwriteSession.running)) return;
+  const list = getExportChapters();
+  if (!list.length || !list.some((c) => c.pages.length)) {
+    showError("Import a chapter before exporting.");
     return;
   }
 
@@ -1728,79 +1858,286 @@ async function doOverwrite() {
     return;
   }
 
+  startOverwriteSession(list, settings);
+  prepareBatchPermissions(); // still inside this click's user gesture
+}
+
+// Click handler for "Grant permissions & continue".
+async function prepareBatchPermissions() {
+  const session = overwriteSession;
+  if (!session || session.running) return;
   setExportBusy(true);
-  startBatchProgress(list);
-  let successes = 0;
-  let failures = 0;
-
+  hidePermissionRecovery();
   try {
-    for (let i = 0; i < list.length; i++) {
-      const chapter = list[i];
-      setChapterProgress(chapter, "Preparing…");
-      let handle = chapter.handle;
+    // 1. Check every handle. Permissions already granted are never asked again.
+    for (const chapter of session.list) {
+      if (!session.pending.has(chapter.id)) continue;
+      const handle = session.handles.get(chapter.id);
+      const state = await queryWritePermission(handle);
+      if (state === "missing") {
+        session.missing.add(chapter.id);
+        session.failures.set(
+          chapter.id,
+          "This chapter has no file handle. Choose its original file."
+        );
+      } else if (canWriteWithoutPrompt(state)) {
+        session.ready.add(chapter.id);
+        session.pending.delete(chapter.id);
+        session.failures.delete(chapter.id);
+        session.missing.delete(chapter.id);
+      }
+    }
 
-      // A picker must be opened directly from a user gesture; if the browser
-      // refuses after earlier awaits, record the error and continue the batch.
-      if (!handle && typeof window.showSaveFilePicker === "function") {
-        try {
-          handle = await window.showSaveFilePicker({
-            suggestedName: chapter.name,
-            types: [
-              { description: "CBZ archive", accept: { "application/zip": [".cbz", ".zip"] } },
-            ],
-          });
-        } catch (err) {
-          if (err && err.name === "AbortError") {
-            setChapterProgress(chapter, "Cancelled", "error");
-          } else {
-            setChapterProgress(chapter, "No file selected", "error");
+    // 2. Request only what is still missing, in this same gesture.
+    //    Browsers that expose navigator.userActivation let us stop before a
+    //    doomed requestPermission() call instead of producing an error.
+    const activation = navigator.userActivation;
+    const hasActivationInfo = activation && typeof activation.isActive === "boolean";
+    for (const chapter of session.list) {
+      if (!session.pending.has(chapter.id)) continue;
+      const handle = session.handles.get(chapter.id);
+      // A grant for one file can cover the others (shared directory grant).
+      // Re-check here so we never request a permission that is already there.
+      const current = await queryWritePermission(handle);
+      if (canWriteWithoutPrompt(current)) {
+        session.ready.add(chapter.id);
+        session.pending.delete(chapter.id);
+        session.failures.delete(chapter.id);
+        continue;
+      }
+      if (hasActivationInfo && !activation.isActive) {
+        for (const remaining of session.list) {
+          if (session.pending.has(remaining.id) && !session.failures.has(remaining.id)) {
+            session.failures.set(
+              remaining.id,
+              "Waiting for a fresh click to grant write permission."
+            );
           }
-          failures++;
-          continue;
+        }
+        break;
+      }
+      setStatus("Requesting write permission for " + (chapter.originalName || chapter.name) + "…");
+      const result = await requestWritePermission(handle);
+      if (result.granted) {
+        session.ready.add(chapter.id);
+        session.pending.delete(chapter.id);
+        session.failures.delete(chapter.id);
+        session.missing.delete(chapter.id);
+        session.handles.set(chapter.id, handle);
+      } else {
+        session.failures.set(chapter.id, result.reason);
+        if (result.missingHandle) session.missing.add(chapter.id);
+        if (result.needsGesture) {
+          // The browser consumed this gesture. Everything still pending must
+          // wait for the user to click again; do not keep asking in a loop.
+          for (const remaining of session.list) {
+            if (session.pending.has(remaining.id) && !session.failures.has(remaining.id)) {
+              session.failures.set(
+                remaining.id,
+                "Waiting for a fresh click to grant write permission."
+              );
+            }
+          }
+          break;
         }
       }
+    }
+  } finally {
+    setExportBusy(false);
+  }
 
-      if (!handle || typeof handle.createWritable !== "function") {
-        setChapterProgress(chapter, "Overwrite unsupported", "error");
-        failures++;
+  if (!session.pending.size) {
+    await runOverwriteBatch(session);
+  } else {
+    showPermissionRecovery(session);
+  }
+}
+
+function showPermissionRecovery(session) {
+  const pending = session.list.filter((c) => session.pending.has(c.id));
+  els.permissionRecovery.classList.remove("hidden");
+  els.permissionRecoveryText.textContent =
+    `${pending.length} file${pending.length === 1 ? "" : "s"} still need write permission. ` +
+    "Browsers grant write access one file at a time, so each click below can unlock one file. " +
+    "Nothing has been changed on disk yet. If a file stays denied, use " +
+    "'Download replacement' above to save a copy and replace it manually.";
+  const list = els.permissionRecoveryList;
+  list.replaceChildren();
+  for (const chapter of pending) {
+    const li = document.createElement("li");
+    li.textContent =
+      (chapter.originalName || chapter.name) +
+      " — " +
+      (session.failures.get(chapter.id) || "Waiting for permission");
+    list.appendChild(li);
+  }
+  els.grantPermissionsBtn.disabled = false;
+  els.locateOriginalsBtn.classList.toggle("hidden", !session.missing.size);
+  setStatus("Waiting for write permission.");
+}
+
+// Click handler for "Choose original files": recovers chapters that were read
+// with a plain <input> or drag-and-drop and therefore have no file handle.
+async function locateMissingHandles() {
+  const session = overwriteSession;
+  if (!session || session.running) return;
+  if (typeof window.showOpenFilePicker !== "function") {
+    showError("This browser cannot open a file chooser to locate the original files.");
+    return;
+  }
+  setExportBusy(true);
+  try {
+    for (const chapter of session.list) {
+      if (!session.missing.has(chapter.id) || !session.pending.has(chapter.id)) continue;
+      let handle = null;
+      try {
+        const picked = await window.showOpenFilePicker({
+          multiple: false,
+          types: [
+            { description: "CBZ / ZIP archive", accept: { "application/zip": [".cbz", ".zip"] } },
+          ],
+        });
+        handle = picked && picked[0] ? picked[0] : null;
+      } catch (err) {
+        if (err && err.name === "AbortError") continue;
+        session.failures.set(chapter.id, "Could not open the original file: " + err.message);
+        continue;
+      }
+      if (!handle) continue;
+
+      const expected = chapter.originalName || chapter.name;
+      if (handle.name !== expected) {
+        session.failures.set(
+          chapter.id,
+          `Selected "${handle.name}" but this chapter's original is "${expected}". ` +
+            "Please select the matching file."
+        );
+        continue;
+      }
+      // A picker performs activation-notification steps, so this request may
+      // happen immediately after it and still be in the same user gesture.
+      const result = await requestWritePermission(handle);
+      if (result.granted) {
+        session.handles.set(chapter.id, handle);
+        session.ready.add(chapter.id);
+        session.pending.delete(chapter.id);
+        session.missing.delete(chapter.id);
+        session.failures.delete(chapter.id);
+      } else {
+        session.failures.set(chapter.id, result.reason);
+        if (result.needsGesture) break;
+      }
+    }
+  } finally {
+    setExportBusy(false);
+  }
+  // Do not request permissions here: after the picker loops the gesture is
+  // gone. Only start writing, or send the rest back to the click-driven flow.
+  if (!session.pending.size) await runOverwriteBatch(session);
+  else showPermissionRecovery(session);
+}
+
+async function validateArchiveBlob(blob) {
+  if (!blob || typeof blob.size !== "number" || blob.size === 0) {
+    throw new Error("The generated archive is empty.");
+  }
+  try {
+    const zip = await JSZip.loadAsync(blob);
+    const hasFile = Object.keys(zip.files).some((path) => !zip.files[path].dir);
+    if (!hasFile) throw new Error("the archive contains no files");
+  } catch (err) {
+    throw new Error("The generated archive failed validation (" + err.message + ").");
+  }
+}
+
+async function writeOriginalFile(handle, blob, original) {
+  let writeError = null;
+  try {
+    const writable = await handle.createWritable();
+    try {
+      await writable.write(blob);
+      await writable.close();
+    } catch (err) {
+      try { await writable.abort(); } catch (_) { /* nothing else we can do */ }
+      throw err;
+    }
+  } catch (err) {
+    writeError = err;
+  }
+  if (!writeError) return;
+
+  // A failed write must never leave a truncated original behind.
+  const restored = "Write failed; original restored. ";
+  try {
+    if (!original) throw new Error("no original copy is available");
+    const restore = await handle.createWritable();
+    await restore.write(original);
+    await restore.close();
+    throw new Error(restored + writeError.message);
+  } catch (restoreErr) {
+    if (restoreErr && typeof restoreErr.message === "string" &&
+        restoreErr.message.startsWith(restored)) {
+      throw restoreErr;
+    }
+    throw new Error(
+      "Write failed (" + writeError.message + ") and the original could not be restored: " +
+        restoreErr.message
+    );
+  }
+}
+
+async function runOverwriteBatch(session) {
+  if (session.running) return;
+  session.running = true;
+  setExportBusy(true);
+  hidePermissionRecovery();
+  hideBatchSummary();
+  els.overwriteArea.classList.add("hidden");
+  startBatchProgress(session.list);
+  session.summary = { succeeded: [], failed: [] };
+
+  const updateBar = (done) => {
+    if (els.exportProgressBar) {
+      els.exportProgressBar.style.width =
+        Math.round((done / session.list.length) * 100) + "%";
+    }
+  };
+
+  try {
+    for (let i = 0; i < session.list.length; i++) {
+      const chapter = session.list[i];
+      const displayName = chapter.originalName || chapter.name;
+      const handle = session.handles.get(chapter.id);
+
+      // Verification only. This loop never calls requestPermission().
+      const permissionState = await queryWritePermission(handle);
+      if (!canWriteWithoutPrompt(permissionState)) {
+        const reason =
+          permissionState === "denied"
+            ? "Write access was denied."
+            : "Write permission is no longer available.";
+        session.summary.failed.push({ chapter, reason });
+        session.ready.delete(chapter.id);
+        session.pending.add(chapter.id);
+        session.failures.set(chapter.id, "Grant permission again, then retry.");
+        setChapterProgress(chapter, "Permission lost", "error");
+        updateBar(i + 1);
         continue;
       }
 
       try {
-        if (!(await ensureWritePermission(handle))) {
-          setChapterProgress(chapter, "Permission denied", "error");
-          failures++;
-          continue;
-        }
-
         setChapterProgress(chapter, "Processing…");
-        setStatus(`Building replacement for ${chapter.name}…`);
-        const blob = await buildArchive(chapter, settings, (done, total) => {
+        setStatus("Building replacement for " + displayName + "…");
+        const blob = await buildArchive(chapter, session.settings, (done, total) => {
           setChapterProgress(chapter, `${done}/${total} pages`);
         });
-        setStatus(`Writing ${chapter.name}…`);
+        await validateArchiveBlob(blob);
+        setStatus("Writing " + displayName + "…");
+        await writeOriginalFile(handle, blob, chapter.file);
 
         try {
-          const writable = await handle.createWritable();
-          await writable.write(blob);
-          await writable.close();
-        } catch (err) {
-          try {
-            const restore = await handle.createWritable();
-            await restore.write(chapter.file);
-            await restore.close();
-            throw new Error("Write failed; original restored. " + err.message);
-          } catch (restoreErr) {
-            throw new Error(
-              "Write failed and original could not be restored. " + restoreErr.message
-            );
-          }
-        }
-
-        const savedName = chapter.name;
-        try {
-          chapter.file = new File([blob], savedName, { type: "application/zip" });
-        } catch (err) {
+          chapter.file = new File([blob], displayName, { type: "application/zip" });
+        } catch (_) {
           chapter.file = blob;
         }
         chapter.handle = handle;
@@ -1809,25 +2146,66 @@ async function doOverwrite() {
           els.finalSize.textContent = formatBytes(blob.size);
         }
         setChapterProgress(chapter, `Updated ${formatBytes(blob.size)}`, "done");
-        successes++;
+        session.summary.succeeded.push(chapter);
       } catch (err) {
-        chapter.error = err.message;
-        setChapterProgress(chapter, "Failed: " + err.message, "error");
-        failures++;
+        const reason = err && err.message ? err.message : String(err);
+        chapter.error = reason;
+        session.summary.failed.push({ chapter, reason });
+        setChapterProgress(chapter, "Failed: " + reason, "error");
         renderChapterList();
       }
-      if (els.exportProgressBar) {
-        els.exportProgressBar.style.width =
-          Math.round(((i + 1) / list.length) * 100) + "%";
-      }
+      updateBar(i + 1);
     }
-
-    closeModalAllowBusy();
-    if (failures) showError(`Updated ${successes} chapter(s); ${failures} failed.`);
-    else showSuccess(`Updated ${successes} original archive${successes === 1 ? "" : "s"}.`);
+    showBatchSummary(session);
   } finally {
+    session.running = false;
     setExportBusy(false);
   }
+}
+
+function showBatchSummary(session) {
+  const summary = session.summary;
+  const total = session.list.length;
+  els.batchSummary.classList.remove("hidden");
+  els.batchSummaryText.textContent =
+    `Finished: ${summary.succeeded.length} of ${total} original archive(s) updated, ` +
+    `${summary.failed.length} failed.`;
+  els.batchFailedList.replaceChildren();
+  for (const { chapter, reason } of summary.failed) {
+    const li = document.createElement("li");
+    li.textContent = `${chapter.originalName || chapter.name}: ${reason}`;
+    els.batchFailedList.appendChild(li);
+  }
+  els.retryFailedBtn.classList.toggle("hidden", summary.failed.length === 0);
+  els.retryFailedBtn.disabled = false;
+
+  if (summary.failed.length) {
+    showError(
+      `Updated ${summary.succeeded.length} file(s); ${summary.failed.length} failed. ` +
+        "Failed files are listed below."
+    );
+    setStatus(`Updated ${summary.succeeded.length} file(s); ${summary.failed.length} failed.`, true);
+  } else {
+    showSuccess(`Updated all ${summary.succeeded.length} original archive(s).`);
+    setStatus(`Updated ${summary.succeeded.length} original archive(s).`);
+  }
+}
+
+function retryFailedChapters() {
+  const session = overwriteSession;
+  if (!session || session.running || !session.summary || !session.summary.failed.length) return;
+  const retryIds = new Set(session.summary.failed.map((f) => f.chapter.id));
+  session.list = session.list.filter((c) => retryIds.has(c.id));
+  session.ready.clear();
+  session.pending = new Set(session.list.map((c) => c.id));
+  session.failures.clear();
+  // Keep the stored handles and the original compression settings.
+  for (const chapter of session.list) {
+    if (!session.handles.get(chapter.id)) session.missing.add(chapter.id);
+  }
+  session.summary = null;
+  hideBatchSummary();
+  prepareBatchPermissions(); // fresh gesture for the retry
 }
 
 /* ------------------------------------------------------------------ *
@@ -1959,15 +2337,48 @@ function onDragLeave(event) {
 async function onDrop(event) {
   event.preventDefault();
   els.dropOverlay.classList.add("hidden");
-  const files = event.dataTransfer ? Array.from(event.dataTransfer.files) : [];
-  const archives = files.filter((f) => /\.(cbz|zip)$/i.test(f.name));
-  if (!archives.length) {
+
+  // Keep file handles where the browser exposes them, so a later "overwrite
+  // original" batch can write back without asking the user to locate files.
+  const entries = [];
+  const items = event.dataTransfer ? Array.from(event.dataTransfer.items || []) : [];
+  for (const item of items) {
+    if (item.kind !== "file") continue;
+    let handle = null;
+    try {
+      if (typeof item.getAsFileSystemHandle === "function") {
+        handle = await item.getAsFileSystemHandle();
+      }
+    } catch (_) {
+      handle = null;
+    }
+    if (handle && typeof handle.getFile === "function") {
+      try {
+        const file = await handle.getFile();
+        if (/\.(cbz|zip)$/i.test(file.name)) {
+          entries.push({ file, handle });
+          continue;
+        }
+      } catch (_) {
+        /* fall through to the plain File below */
+      }
+    }
+    const file = item.getAsFile && item.getAsFile();
+    if (file && /\.(cbz|zip)$/i.test(file.name)) entries.push({ file, handle: null });
+  }
+  if (!entries.length) {
+    for (const file of Array.from(event.dataTransfer ? event.dataTransfer.files : [])) {
+      if (/\.(cbz|zip)$/i.test(file.name)) entries.push({ file, handle: null });
+    }
+  }
+  if (!entries.length) {
     showError("Please drop one or more .cbz or .zip archives.");
     return;
   }
+
   let loaded = 0;
-  for (const file of archives) {
-    if (await importArchive(file, null, { activate: false })) loaded++;
+  for (const entry of entries) {
+    if (await importArchive(entry.file, entry.handle, { activate: false })) loaded++;
   }
   if (loaded) {
     activateChapter(chapters[chapters.length - 1]);
@@ -2081,7 +2492,11 @@ function init() {
   els.modalCancelBtn.addEventListener("click", closeModal);
   els.downloadBtn.addEventListener("click", doDownload);
   els.overwriteBtn.addEventListener("click", showOverwriteOptions);
-  els.confirmOverwriteBtn.addEventListener("click", doOverwrite);
+  els.confirmOverwriteBtn.addEventListener("click", beginOverwrite);
+  els.grantPermissionsBtn.addEventListener("click", () => prepareBatchPermissions());
+  els.locateOriginalsBtn.addEventListener("click", locateMissingHandles);
+  els.retryFailedBtn.addEventListener("click", retryFailedChapters);
+  els.closeSummaryBtn.addEventListener("click", hideBatchSummary);
   els.chooseFolderBtn.addEventListener("click", chooseFolder);
   els.fallbackDownloadBtn.addEventListener("click", () => {
     els.filenameInput.value = state.file ? state.file.name : "edited.cbz";
@@ -2089,10 +2504,19 @@ function init() {
   });
   els.cancelOverwriteBtn.addEventListener("click", () => {
     els.overwriteArea.classList.add("hidden");
+    hidePermissionRecovery();
+    hideBatchSummary();
+    overwriteSession = null;
     els.overwriteBtn.disabled = false;
   });
 
-  els.exportScope.addEventListener("change", updateExportHint);
+  els.exportScope.addEventListener("change", () => {
+    // A new selection invalidates any saved batch (handles, permissions, settings).
+    overwriteSession = null;
+    hidePermissionRecovery();
+    hideBatchSummary();
+    updateExportHint();
+  });
   els.outputFormat.addEventListener("change", updateSizeInfo);
   els.qualityPreset.addEventListener("change", () => {
     els.customQualityField.classList.toggle(
@@ -2201,8 +2625,11 @@ async function saveNewWithPicker(startIn, label = "that location") {
         startIn,
         types: [{ description: "CBZ archive", accept: { "application/zip": [".cbz"] } }],
       });
-      if (!(await ensureWritePermission(handle))) {
-        showError("Write permission was not granted.");
+      // showSaveFilePicker() grants write access on the returned handle. Only
+      // check the state here; requesting it would need another user gesture.
+      const permissionState = await queryWritePermission(handle);
+      if (!canWriteWithoutPrompt(permissionState)) {
+        showError("Write permission was not granted for the chosen file.");
         return;
       }
       const blob = await buildArchive(list[0], settings, () => {});
