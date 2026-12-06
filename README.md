@@ -96,7 +96,7 @@ If you find a bug or have an idea for improvement, feel free to open an issue or
 
 ## License
 
-Choose a license for this project before distributing it publicly.
+MIT License
 
 ---
 
